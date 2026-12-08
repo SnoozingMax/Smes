@@ -239,8 +239,15 @@
   .bub.score.lo{color:var(--red);background:var(--red-glass)}
   .linkbtn{display:inline-flex;align-items:center;gap:5px;color:var(--soft);font-size:12px;transition:color .2s}
   .linkbtn:hover{color:var(--ink)}
-  .calc{border-radius:20px;padding:14px 14px 16px;margin:4px 2px 12px}
-  .calc-h{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;margin-bottom:12px}
+  .calc{border-radius:20px;margin:4px 2px 12px;overflow:hidden}
+  .calc-h{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;width:100%;padding:12px 14px;text-align:left;color:var(--mid);transition:color .2s}
+  .calc-h:hover,.calc.open .calc-h{color:var(--ink)}
+  .calc-chev{margin-left:auto;display:grid;transition:transform .4s var(--ease)}
+  .calc.open .calc-chev{transform:rotate(90deg)}
+  .calc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+  .calc.open .calc-body{grid-template-rows:1fr}
+  .calc-body > div{overflow:hidden}
+  .calc-in{padding:0 14px 16px}
   .pills{display:flex;flex-wrap:wrap;gap:6px}
   .pills .pill{height:32px;font-size:12.5px}
   .calc-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
@@ -882,7 +889,13 @@
     if (st.max == null) st.max = typicalMax(st.cat);
     if (st.score == null) st.score = Math.round(st.max * 0.9 * 2) / 2;
 
-    const box = h('div', { class: 'calc glass' });
+    if (!S.calcOpen) S.calcOpen = new Set();
+    const box = h('div', { class: 'calc glass' + (S.calcOpen.has(c.id) ? ' open' : '') });
+    const inner = h('div', { class: 'calc-in' });
+    const toggle = h('button', { class: 'calc-h', onclick: () => {
+      if (S.calcOpen.has(c.id)) { S.calcOpen.delete(c.id); box.classList.remove('open'); }
+      else { S.calcOpen.add(c.id); box.classList.add('open'); }
+    } }, icon('grades', 16), 'What if', h('span', { class: 'calc-chev' }, icon('chev', 15)));
     const fmt = x => (Math.round(x * 2) / 2).toString();
     const paint = () => {
       const cur = calcGrade(perf, null, 0, 0);
@@ -898,8 +911,7 @@
         need = h('span', null, `To stay at ${st.target}%+, you need `, h('b', null, `${fmt(x)}/${fmt(st.max)}`), ` (${Math.round(x / st.max * 100)}%).`);
       }
       const delta = withScore - cur;
-      mount(box,
-        h('div', { class: 'calc-h' }, icon('grades', 16), 'What if'),
+      mount(inner,
         h('div', { class: 'pills' }, cats.map(([id, x]) => h('button', {
           class: 'pill glass' + (String(id) === String(st.cat) ? ' on' : ''),
           onclick: () => { st.cat = id; st.max = typicalMax(id); st.score = Math.round(st.max * 0.9 * 2) / 2; paint(); }
@@ -918,6 +930,7 @@
           h('div', { class: 'res-row' }, h('span', { class: 'res' }, `${fmt(st.score)}/${fmt(st.max)} → ${withScore.toFixed(2)}%`), h('span', { class: 'delta ' + (delta >= 0 ? 'up' : 'down') }, `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`))));
     };
     paint();
+    mount(box, toggle, h('div', { class: 'calc-body' }, h('div', null, inner)));
     return box;
   }
 
