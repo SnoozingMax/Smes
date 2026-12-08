@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "smes",
+  "version": "3.0.0",
+  "description": "A clean standalone site for your SMES schedule, work, and grades. Type my.smes.org/max.",
+  "action": { "default_title": "Open smes" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["*://my.smes.org/*"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "redirect", "enabled": true, "path": "rules.json" }]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://smes.myschoolapp.com/max*"],
+      "js": ["app.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

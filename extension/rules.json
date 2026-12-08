@@ -1,0 +1,8 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "redirect", "redirect": { "url": "https://smes.myschoolapp.com/max" } },
+    "condition": { "regexFilter": "^https?://my\\.smes\\.org/max/?$", "resourceTypes": ["main_frame"] }
+  }
+]
