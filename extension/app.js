@@ -294,7 +294,7 @@
   .wide{max-width:1120px}
   .wkhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
   .wkhead .range{color:var(--soft);font-size:15px;margin-top:8px}
-  .wknav{display:flex;gap:8px}
+  .wknav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
   .wknav .ibtn{width:42px;height:42px}
   .wk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-bottom:30px}
   .dcol{border-radius:22px;padding:10px 8px 12px;box-shadow:var(--shadow);min-height:180px}
@@ -333,6 +333,9 @@
     button.grade:hover{background:var(--glass)}
   }
   .ibtn:active,.chip:active,.pill:active{transform:scale(.92)}
+  .pill.on,.pill.on:hover{color:var(--on-solid)}
+  .segbtn.on:hover{color:var(--on-solid)}
+  .segbtn.on.miss:hover{color:#fff}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   `;
   head.appendChild(h('style', null, CSS));
@@ -709,10 +712,10 @@
         const st = parseBB(e.StartDate), en = parseBB(e.EndDate) || st;
         const allDay = e.AllDay || (st && st.getHours() === 0 && st.getMinutes() === 0);
         const game = /^game$/i.test(e.EventType || '') || /\bgame\b/i.test(e.Title || '');
-        return { title: (e.Title || '').trim(), desc: text(e.BriefDescription), where: (e.Location || '').replace(/\s-\s\d+$/, ''), group: e.GroupName, st, en, allDay, game };
+        // after-school stuff (clubs, rehearsals, concerts, practices); games don't count
+        const after = !allDay && !game && st && (st.getHours() * 60 + st.getMinutes()) >= 15 * 60;
+        return { title: (e.Title || '').trim(), desc: text(e.BriefDescription), where: (e.Location || '').replace(/\s-\s\d+$/, ''), group: e.GroupName, st, en, allDay, game, after };
       })
-        // skip after-school stuff (clubs, rehearsals, concerts, practices) but keep games
-        .filter(e => e.allDay || e.game || !e.st || (e.st.getHours() * 60 + e.st.getMinutes()) < 15 * 60)
         .filter(e => { const k = e.title + '|' + (e.st && e.st.getTime()); if (!e.st || seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => a.st - b.st);
     })().catch(() => []);
@@ -1064,13 +1067,17 @@
     return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Grades'))), wrap];
   }
 
+  const getShowAfter = () => { try { return localStorage.getItem('smes:showAfter') === '1'; } catch { return false; } };
   function weekView() {
-    const w = S.week, now = new Date();
+    const w0 = S.week, now = new Date();
+    const showAfter = getShowAfter();
+    const w = w0 && w0.events ? { ...w0, events: w0.events.filter(e => showAfter || !e.after) } : w0;
     const start = w ? w.start : addDays(monday(now), S.weekOff * 7);
     const end = addDays(start, 4);
     const fmtR = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
     const nav = h('div', { class: 'wknav' },
       h('button', { class: 'ibtn glass', title: 'Previous week', onclick: () => { S.weekOff--; S.week = null; render(); } }, icon('back', 18)),
+      h('button', { class: 'pill glass' + (showAfter ? ' on' : ''), title: 'Clubs, rehearsals, concerts, practices', onclick: () => { try { localStorage.setItem('smes:showAfter', showAfter ? '0' : '1'); } catch {} S.noAnim = true; render(); S.noAnim = false; } }, showAfter ? 'After-school: on' : 'After-school: off'),
       S.weekOff ? h('button', { class: 'pill glass', onclick: () => { S.weekOff = 0; S.week = null; render(); } }, 'This week') : null,
       h('button', { class: 'ibtn glass', title: 'Next week', onclick: () => { S.weekOff++; S.week = null; render(); } }, icon('chev', 18)));
     const head = h('section', { class: 'page-h wrap wide' }, h('div', { class: 'wkhead' },
