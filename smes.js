@@ -439,7 +439,7 @@
     const evP = (async () => {
       const fmt = d => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
       const list = await api(`/api/mycalendar/list/?startDate=${encodeURIComponent(fmt(start))}&endDate=${encodeURIComponent(fmt(evEnd))}&settingsTypeId=1&calendarSetId=1&recentFilterSave=false`);
-      const want = /^(All School Calendar|School Schedules|Middle School|Upper School|Class Events|Group Events|Games\/Practices|The Arts)$/;
+      const want = /^(All School Calendar|School Schedules|Middle School|Class Events|Group Events|Games\/Practices|The Arts)$/;
       const fs = list.filter(c => want.test(c.Calendar)).flatMap(c => (c.Filters || []).filter(f => f.Selected).map(f => f.CalendarId)).join(',');
       const ev = await post('/api/mycalendar/events', { bulkURL: 'mycalendar/events', startDate: fmt(start), endDate: fmt(evEnd), filterString: fs, showPractice: true, recentSave: false });
       const seen = new Set();
@@ -697,7 +697,8 @@
     const grid = h('div', { class: 'wk' }, w.days.map(({ d, sched }) => {
       const isToday = same(d, now);
       const allDay = w.events.filter(e => e.allDay && onDay(e, d));
-      const timed = w.events.filter(e => !e.allDay && same(e.st, d));
+      const taken = new Set(sched.map(x => x.start.getTime()));
+      const timed = w.events.filter(e => !e.allDay && same(e.st, d) && !taken.has(e.st.getTime()));
       const items = [...sched.map(s => ({ t: s.start, name: s.name, ev: false })), ...timed.map(e => ({ t: e.st, name: e.title, ev: true }))].sort((a, b) => a.t - b.t);
       return rise(h('div', { class: 'dcol glass' + (isToday ? ' today' : '') },
         h('div', { class: 'dh' }, h('span', { class: 'dn' }, d.getDate()), h('span', { class: 'dw' }, d.toLocaleDateString([], { weekday: 'short' }))),
