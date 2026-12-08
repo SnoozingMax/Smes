@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>smes · set up</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23ff5a3c'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#09090b;--ink:#f4f4f6;--mid:#a3a3ad;--soft:#6c6c76;--glass:rgba(255,255,255,.055);--glass-hi:rgba(255,255,255,.11);--glass-b:rgba(255,255,255,.10);--red:#ff5a3c;--ease:cubic-bezier(.2,.8,.2,1)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg)}
+  body{font:16px/1.55 ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .bgfx{position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(40px);background:radial-gradient(38% 30% at 18% 12%,rgba(124,92,255,.22),transparent 70%),radial-gradient(32% 28% at 88% 8%,rgba(255,90,60,.16),transparent 70%),radial-gradient(40% 35% at 70% 90%,rgba(40,170,255,.12),transparent 70%);animation:drift 24s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:translate3d(-3%,4%,0) rotate(6deg) scale(1.06)}}
+  .glass{background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 24px}
+  .rise{animation:rise .7s var(--ease) backwards;animation-delay:calc(var(--i,0)*70ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(16px);filter:blur(4px)}}
+  header{padding:22px 0}
+  .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;display:flex;align-items:center;gap:8px;text-decoration:none}
+  .mark i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px var(--red)}
+  .hero{padding:56px 0 40px}
+  h1{font-size:clamp(46px,9vw,76px);line-height:.95;font-weight:700;letter-spacing:-.055em}
+  h1 span{color:var(--soft)}
+  .lede{font-size:19px;color:var(--mid);margin-top:20px;max-width:520px;letter-spacing:-.01em}
+  .feats{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+  .feat{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--mid)}
+  .feat svg{color:var(--ink)}
+  h2{font-size:13px;font-weight:600;color:var(--soft);letter-spacing:.02em;margin:0 6px 12px}
+  .card{border-radius:26px;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,.35);margin-bottom:14px}
+  .card h3{font-size:22px;letter-spacing:-.03em;display:flex;align-items:center;gap:10px}
+  .card h3 svg{color:var(--mid)}
+  ol{list-style:none;counter-reset:s;margin-top:16px}
+  ol li{counter-increment:s;display:flex;gap:14px;padding:10px 0;color:var(--mid);font-size:15px}
+  ol li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--glass-hi);border:1px solid var(--glass-b);color:var(--ink);font-size:13px;font-weight:650}
+  ol li b{color:var(--ink);font-weight:600}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px 42px}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-b);font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink);text-decoration:none;transition:transform .3s var(--ease),background .2s}
+  .btn:hover{transform:translateY(-2px);background:var(--glass-hi)}
+  .btn:active{transform:scale(.95)}
+  .btn.solid{background:var(--ink);color:#0b0b0d;border-color:transparent}
+  .btn.solid:hover{background:#fff}
+  .btn.drag{cursor:grab;border:1px dashed rgba(255,255,255,.35)}
+  .btn.ok{background:#3ddc97;color:#06170f;border-color:transparent}
+  code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mid);word-break:break-all;display:block;padding:12px 14px;border-radius:14px;margin:8px 0 0 42px}
+  .note{color:var(--soft);font-size:13px;margin:10px 0 0 42px}
+  .use{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .use p{color:var(--mid);max-width:420px;font-size:15px}
+  .fine{color:var(--soft);font-size:13px;padding:30px 0 50px;display:flex;flex-direction:column;gap:6px}
+  .fine a{color:var(--mid)}
+  .order{display:flex;flex-direction:column}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+<header class="wrap"><a class="mark" href="./"><i></i>smes</a></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 class="rise" style="--i:0">Your portal,<br><span>minus the lag.</span></h1>
+    <p class="lede rise" style="--i:1">A fast, clean version of the St. Margaret's student portal. Same account, same data, way less clicking.</p>
+    <div class="feats">
+      <span class="feat glass rise" style="--i:2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/></svg>Today at a glance</span>
+      <span class="feat glass rise" style="--i:3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mark work done</span>
+      <span class="feat glass rise" style="--i:4"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Grades + what-if calculator</span>
+      <span class="feat glass rise" style="--i:5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Week view + school events</span>
+    </div>
+  </section>
+
+  <h2 class="rise" style="--i:6">Set it up once</h2>
+  <div class="order" id="order">
+    <section class="card glass rise" style="--i:7" id="ipad">
+      <h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18.5h2" stroke-linecap="round"/></svg>iPad or iPhone</h3>
+      <ol>
+        <li><span><b>Copy the smes bookmark code.</b></span></li>
+      </ol>
+      <div class="btns"><button class="btn solid copy">Copy code</button></div>
+      <ol start="2" style="counter-reset:s 1">
+        <li><span>In Safari, open any page, tap <b>Share</b>, then <b>Add Bookmark</b> and save it.</span></li>
+        <li><span>Open your bookmarks, tap <b>Edit</b>, tap that bookmark. Rename it <b>smes</b> and paste the code as its address.</span></li>
+      </ol>
+    </section>
+
+    <section class="card glass rise" style="--i:8" id="laptop">
+      <h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/></svg>Laptop (Chrome, Brave, Edge)</h3>
+      <ol>
+        <li><span>Show your bookmarks bar: <b>Ctrl+Shift+B</b> (Mac: <b>Cmd+Shift+B</b>).</span></li>
+        <li><span><b>Drag this button onto the bar:</b></span></li>
+      </ol>
+      <div class="btns"><a class="btn drag bm" href="#" title="Drag me to your bookmarks bar">● smes</a><button class="btn copy">Or copy code</button></div>
+      <p class="note">Prefer an extension? Download the repo zip below and load the <b>extension</b> folder in <b>chrome://extensions</b> with Developer mode on. Then <b>my.smes.org/max</b> works too.</p>
+    </section>
+  </div>
+
+  <h2 class="rise" style="--i:9;margin-top:26px">Every time</h2>
+  <section class="card glass rise use" style="--i:10">
+    <p>Sign in to the portal like normal, open <b>smes.myschoolapp.com/max</b> (it says 403, that's fine), then tap your <b>smes</b> bookmark.</p>
+    <a class="btn solid" href="https://smes.myschoolapp.com/max">Open the page</a>
+  </section>
+
+  <div class="fine rise" style="--i:11">
+    <span>Runs only in your browser while you're signed in. Your grades never go anywhere except your own device.</span>
+    <span>Made by a student. Not affiliated with St. Margaret's or Blackbaud. <a href="https://github.com/SnoozingMax/Smes">Code on GitHub</a> · <a href="https://github.com/SnoozingMax/Smes/archive/refs/heads/main.zip">Download zip</a></span>
+  </div>
+</main>
+
+<script>
+  const CODE = "javascript:(()=>{const s=document.createElement('script');s.src='https://snoozingmax.github.io/Smes/smes.js?'+Date.now();document.head.appendChild(s)})()";
+  document.querySelector('.bm').setAttribute('href', CODE);
+  document.querySelector('.bm').addEventListener('click', e => { e.preventDefault(); alertish(e.currentTarget, 'Drag me, don’t click'); });
+  function alertish(btn, msg) { const old = btn.textContent; btn.textContent = msg; setTimeout(() => btn.textContent = old, 1600); }
+  async function copy(btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(CODE); ok = true; } catch {}
+    if (!ok) { const t = document.createElement('textarea'); t.value = CODE; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
+    const old = btn.textContent; btn.classList.add('ok'); btn.textContent = ok ? 'Copied ✓' : 'Copy failed'; setTimeout(() => { btn.classList.remove('ok'); btn.textContent = old; }, 1800);
+  }
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => copy(b)));
+  // show the matching device first
+  const mobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!mobile) document.getElementById('order').prepend(document.getElementById('laptop'));
+</script>
+</body>
+</html>
