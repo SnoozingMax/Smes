@@ -138,7 +138,7 @@
   .chip.red{background:var(--red-glass);border-color:rgba(255,90,60,.25);color:var(--red)}
   .chip svg{opacity:.8}
 
-  .cols{display:grid;grid-template-columns:1fr 1.2fr;gap:22px;padding-bottom:40px;align-items:start}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;padding-bottom:40px;align-items:start}
   .label{font-size:12px;color:var(--soft);margin:0 6px 10px;display:flex;justify-content:space-between;align-items:center;letter-spacing:.02em}
   .label a{display:inline-flex;align-items:center;gap:2px;transition:color .2s,gap .25s var(--ease)}
   .label a:hover{color:var(--ink);gap:6px}
@@ -195,7 +195,7 @@
   .pct{width:48px;text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
 
   .foot{color:var(--soft);font-size:12px;padding-bottom:40px;text-align:center}
-  @media(max-width:700px){.cols{grid-template-columns:1fr}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
+  @media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   `;
   head.appendChild(h('style', null, CSS));
