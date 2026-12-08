@@ -50,6 +50,7 @@
     half: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     doc: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5M10 13h5M10 16.5h5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
   };
   const icon = (name, size = 18) => {
@@ -205,6 +206,30 @@
   .row.done .t{text-decoration:line-through;text-decoration-color:var(--soft);color:var(--soft)}
   .row.done .sub,.row.done .end{opacity:.6}
   .row.done.late .end{color:var(--soft)}
+  /* sheet */
+  .scrimx{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s ease}
+  @media(min-width:700px){.scrimx{align-items:center}}
+  .scrimx.out{animation:fade .2s ease reverse forwards}
+  @keyframes fade{from{opacity:0}}
+  .sheet{width:min(600px,100%);max-height:88vh;overflow:auto;border-radius:30px 30px 0 0;padding:22px 22px 28px;background:var(--bg);border:1px solid var(--glass-b);box-shadow:0 30px 80px rgba(0,0,0,.5);animation:up .45s var(--ease)}
+  @media(min-width:700px){.sheet{border-radius:30px}}
+  .scrimx.out .sheet{animation:up .25s var(--ease) reverse forwards}
+  @keyframes up{from{transform:translateY(40px);opacity:0}}
+  .sh-top{display:flex;align-items:flex-start;gap:12px}
+  .sh-top h2{font-size:26px;line-height:1.1;font-weight:650;letter-spacing:-.03em;flex:1}
+  .sh-top .ibtn{width:40px;height:40px;flex:none}
+  .sh-meta{color:var(--soft);font-size:14px;margin-top:8px}
+  .seg{display:flex;gap:6px;margin-top:18px;padding:4px;border-radius:999px;width:max-content;max-width:100%}
+  .seg button{height:36px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--mid);display:flex;align-items:center;gap:6px;transition:background .25s,color .25s}
+  .seg button.on{background:var(--solid);color:var(--on-solid)}
+  .seg button.on.prog{background:#f5b942;color:#1a1305}
+  .sh-sec{margin-top:22px}
+  .sh-sec .label{margin-left:2px}
+  .desc{white-space:pre-wrap;color:var(--ink);font-size:15px;line-height:1.55;border-radius:20px;padding:14px 16px}
+  .gradebox{display:flex;align-items:baseline;gap:10px;border-radius:20px;padding:14px 16px}
+  .gradebox .v{font-size:30px;font-weight:650;letter-spacing:-.04em}
+  .comment{color:var(--mid);font-size:14px;margin-top:6px;white-space:pre-wrap}
+  .sh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -417,6 +442,14 @@
   };
   // To do -> In progress -> Done -> To do
   const nextStatus = st => st === 0 ? 1 : st === 1 ? -1 : 0;
+  async function setStatus(a, st, bub, row) {
+    if (a.assignment_status === st || a.assignment_status === 4) return true;
+    const prev = a.assignment_status;
+    a._touched = true; a.assignment_status = st;
+    if (bub) paintRow(a, bub, row, true);
+    try { await post('/api/assignment2/assignmentstatusupdate', { assignmentIndexId: a.assignment_index_id, assignmentStatus: st }); return true; }
+    catch { a.assignment_status = prev; if (bub) paintRow(a, bub, row); return false; }
+  }
   async function cycleStatus(a, bub, row) {
     if (a.assignment_status === 4) return; // graded, teacher owns it
     const prev = a.assignment_status;
@@ -426,6 +459,70 @@
     try { await post('/api/assignment2/assignmentstatusupdate', { assignmentIndexId: a.assignment_index_id, assignmentStatus: a.assignment_status }); }
     catch { a.assignment_status = prev; paintRow(a, bub, row); bub.classList.remove('shake'); void bub.offsetWidth; bub.classList.add('shake'); }
   }
+
+  // ---------- assignment sheet ----------
+  const richText = html => {
+    const d = new DOMParser().parseFromString((html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<li[^>]*>/gi, '• '), 'text/html');
+    return (d.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n\s*\n(?=•)/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  };
+  let sheetEl = null;
+  const closeSheet = () => { if (!sheetEl) return; const el = sheetEl; sheetEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 260); };
+  async function openSheet(a, bub, row) {
+    closeSheet();
+    const body = h('div', { class: 'sheet-body' }, h('div', { class: 'quiet' }, 'Loading…'));
+    const closeBtn = h('button', { class: 'ibtn glass', title: 'Close', onclick: closeSheet }, icon('x', 18));
+    const meta = [a._class, a.assignment_type, a._due ? 'Due ' + dayName(a._due) + ' ' + tShort(a._due) : null].filter(Boolean).join(' · ');
+    const sheet = h('div', { class: 'sheet' }, h('div', { class: 'sh-top' }, h('h2', null, a._title), closeBtn), h('div', { class: 'sh-meta' }, meta), body);
+    sheetEl = h('div', { class: 'scrimx', onclick: e => { if (e.target === sheetEl) closeSheet(); } }, sheet);
+    document.body.appendChild(sheetEl);
+    let det;
+    try { det = await api(`/api/assignment2/UserAssignmentDetailsGetAllStudentData?assignmentIndexId=${a.assignment_index_id}&studentUserId=${S.data.uid}&personaId=2`); }
+    catch { mount(body, h('div', { class: 'quiet' }, 'Couldn’t load this assignment.'), h('div', { class: 'sh-actions' }, h('a', { class: 'chip glass', href: asgLink(a) }, icon('out', 16), 'Open in portal'))); return; }
+    if (!sheetEl || !sheetEl.contains(sheet)) return;
+    if (!a._class) mount(sheet.querySelector('.sh-meta'), [clean(det.GroupName), det.AssignmentType, det.DueDate ? 'Due ' + dayName(parseBB(det.DueDate)) + ' ' + tShort(parseBB(det.DueDate)) : null].filter(Boolean).join(' · '));
+    const g = det.AssignmentGrade || {};
+    const parts = [];
+
+    // status
+    if (S.data.asg.includes(a) && a.assignment_status !== 4) {
+      const seg = h('div', { class: 'seg glass' });
+      const opts = [[-1, 'To do', 'dot'], [0, 'In progress', 'half'], [1, 'Done', 'check']];
+      const paint = () => mount(seg, opts.map(([st, label, ic]) => h('button', {
+        class: ((a.assignment_status === st || (st === -1 && a.assignment_status === 2)) ? 'on' : '') + (st === 0 ? ' prog' : ''),
+        onclick: async () => { const ok = await setStatus(a, st, bub, row); paint(); if (!ok) seg.classList.add('shake'); }
+      }, icon(ic, 15), label)));
+      paint();
+      parts.push(seg);
+    }
+    // grade
+    const hasGrade = g.HasGrade && (g.GradebookGrade != null || g.Grade);
+    if (hasGrade || g.GradedComment) {
+      const v = g.Grade || (g.GradebookGrade != null && g.GradebookGrade > -1e9 ? `${g.GradebookGrade}/${det.MaxPoints}` : '');
+      parts.push(h('div', { class: 'sh-sec' }, h('div', { class: 'label' }, h('span', null, 'Grade')),
+        h('div', { class: 'gradebox glass' }, h('div', null,
+          v ? h('div', { class: 'v' }, v) : null,
+          g.GradedComment ? h('div', { class: 'comment' }, richText(g.GradedComment)) : null))));
+    }
+    const flags = [g.Missing && 'Missing', g.Late && 'Late', g.Exempt && 'Exempt', g.Incomplete && 'Incomplete', g.LastSubmitDate && 'Submitted ' + dayName(parseBB(g.LastSubmitDate)) + ' ' + tShort(parseBB(g.LastSubmitDate))].filter(Boolean);
+    if (flags.length) parts.push(h('div', { class: 'sh-meta' }, flags.join(' · ')));
+    // description
+    const desc = richText(det.LongDescription);
+    if (desc) parts.push(h('div', { class: 'sh-sec' }, h('div', { class: 'label' }, h('span', null, 'Details')), h('div', { class: 'desc glass' }, desc)));
+    // links + files
+    const res = [
+      ...(det.LinkItems || []).filter(l => l.Url).map(l => ({ name: l.ShortDescription || l.UrlDisplay, url: l.Url, ic: 'out' })),
+      ...(det.DownloadItems || []).filter(f => f.DownloadUrl).map(f => ({ name: f.FriendlyFileName || f.ShortDescription, url: f.DownloadUrl, ic: 'doc' }))
+    ];
+    if (res.length) parts.push(h('div', { class: 'sh-sec' }, h('div', { class: 'label' }, h('span', null, 'Links & files')),
+      h('div', { class: 'card glass' }, res.map(r => h('a', { class: 'row', href: r.url, target: '_blank', rel: 'noopener' },
+        h('div', { class: 'bub' }, icon(r.ic, 16)), h('div', { class: 'main' }, h('div', { class: 't' }, r.name)))))));
+    if (!desc && !res.length && !hasGrade) parts.push(h('div', { class: 'quiet', style: 'text-align:left;padding:18px 2px 0' }, 'No details from your teacher.'));
+    // actions
+    parts.push(h('div', { class: 'sh-actions' },
+      h('a', { class: 'chip glass', href: asgLink(a) }, icon('out', 16), det.DropboxInd ? 'Submit in portal' : 'Open in portal')));
+    mount(body, parts);
+  }
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
   // ---------- week ----------
   const monday = d => { const x = day0(d); const wd = x.getDay(); return addDays(x, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd); };
@@ -459,7 +556,8 @@
 
   // ---------- views ----------
   const route = () => (location.hash.replace(/^#\/?/, '') || 'today');
-  const asgLink = a => `/lms-assignment/assignment/assignment-student-view/${a.assignment_index_id}`;
+  const portalLink = (id, idx) => `/app/student?svcid=edu#assignmentdetail/${id}/${idx}/0/studentmyday--assignment-center`;
+  const asgLink = a => portalLink(a.assignment_id, a.assignment_index_id);
   let iCounter = 0;
   const rise = el => { el.classList.add('rise'); el.style.setProperty('--i', iCounter++); return el; };
 
@@ -516,6 +614,7 @@
         h('div', { class: 'sub' }, [a._class, a.assignment_type, a.major ? 'major' : null].filter(Boolean).join(' · '))),
       h('div', { class: 'end' }, when));
     bub.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); cycleStatus(a, bub, row); });
+    row.addEventListener('click', e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openSheet(a, bub, row); });
     paintRow(a, bub, row);
     return rise(row);
   }
@@ -612,7 +711,7 @@
     if (det === 'error') return h('div', { class: 'quiet' }, 'Couldn’t load scores.');
     if (!det.length) return h('div', { class: 'quiet' }, 'No graded work yet.');
     return det.map((r, i) => {
-      const row = h('a', { class: 'row rise', style: `--i:${i}`, href: `/lms-assignment/assignment/assignment-student-view/${r.AssignmentIndexId}` },
+      const row = h('a', { class: 'row rise', style: `--i:${i}`, href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: '', _due: parseBB(r.DateDue), assignment_status: 4 }); } },
         h('div', { class: 'bub' }, icon(typeIcon(r.AssignmentType || ''), 15)),
         h('div', { class: 'main' }, h('div', { class: 't' }, text(r.AssignmentShortDescription)), h('div', { class: 'sub' }, r.AssignmentType || '')),
         h('div', { class: 'end' }, `${r.Points}/${r.MaxPoints}`),
