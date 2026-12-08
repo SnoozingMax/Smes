@@ -29,13 +29,13 @@
       else if (k === 'style') e.style.cssText = v;
       else e.setAttribute(k, v);
     }
-    for (const k of kids.flat()) {
+    for (const k of kids.flat(Infinity)) {
       if (k == null || k === false) continue;
       e.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k);
     }
     return e;
   };
-  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
+  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat(Infinity).forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
 
   // ---------- icons (24px, stroked) ----------
   const ICONS = {
@@ -239,6 +239,35 @@
   .gradebox .v{font-size:30px;font-weight:650;letter-spacing:-.04em}
   .comment{color:var(--mid);font-size:14px;margin-top:6px;white-space:pre-wrap}
   .sh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
+  /* new grades + calc + bulk */
+  .newtag{display:inline-block;margin-left:8px;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--red);color:#fff;vertical-align:2px;animation:pop .5s var(--ease)}
+  .row.isnew .t::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:8px;vertical-align:2px}
+  .bub.score{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .bub.score.hi{color:#3ddc97;border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.1)}
+  .bub.score.mid{color:#f5b942;border-color:rgba(245,185,66,.3);background:rgba(245,185,66,.1)}
+  .bub.score.lo{color:var(--red);background:var(--red-glass)}
+  .linkbtn{display:inline-flex;align-items:center;gap:5px;color:var(--soft);font-size:12px;transition:color .2s}
+  .linkbtn:hover{color:var(--ink)}
+  .calc{border-radius:20px;padding:14px 14px 16px;margin:4px 2px 12px}
+  .calc-h{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;margin-bottom:12px}
+  .pills{display:flex;flex-wrap:wrap;gap:6px}
+  .pills .pill{height:32px;font-size:12.5px}
+  .calc-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .calc-row label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--soft)}
+  .calc-row input{width:110px;height:38px;border-radius:12px;border:1px solid var(--glass-b);background:var(--glass);color:var(--ink);font:inherit;font-size:15px;padding:0 12px;outline:none}
+  .calc-row input:focus{border-color:var(--ink)}
+  .need{margin-top:14px;font-size:15px;color:var(--mid)}
+  .need b{color:var(--ink)}
+  .slide{margin-top:14px}
+  .slide input[type=range]{width:100%;accent-color:var(--red)}
+  .res-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-variant-numeric:tabular-nums}
+  .res{font-weight:600}
+  .delta{font-size:13px;font-weight:600}
+  .delta.up{color:#3ddc97}.delta.down{color:var(--red)}
+  .bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .confirm{color:var(--mid);font-size:14px;margin-right:4px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:12px 18px;border-radius:999px;font-size:14px;animation:up .35s var(--ease);transition:opacity .3s}
+  .toast.out{opacity:0}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -338,16 +367,79 @@
       .sort((a, b) => a.start - b.start);
   }
 
+  // ---------- local cache (instant load) ----------
+  const DATE_KEYS = new Set(['_due', 'start', 'end', 'schedDay', 'at']);
+  const readCache = uid => {
+    try {
+      const raw = localStorage.getItem('smes:cache:' + uid);
+      if (!raw) return null;
+      const d = JSON.parse(raw, (k, v) => DATE_KEYS.has(k) && typeof v === 'string' ? new Date(v) : v);
+      return d && d.uid === uid ? d : null;
+    } catch { return null; }
+  };
+  const writeCache = d => { try { localStorage.setItem('smes:cache:' + d.uid, JSON.stringify(d)); } catch {} };
+  const getSeen = uid => { try { const v = localStorage.getItem('smes:seen:' + uid); return v ? new Set(JSON.parse(v)) : null; } catch { return null; } };
+  const setSeen = (uid, set) => { try { localStorage.setItem('smes:seen:' + uid, JSON.stringify([...set])); } catch {} };
+
+  // Every graded assignment for a class, plus how the class is weighted
+  const KEEP = ['AssignmentIndexId', 'AssignmentId', 'AssignmentShortDescription', 'AssignmentType', 'AssignmentTypeId', 'Points', 'MaxPoints', 'AssignmentPercentage', 'DateDue', 'ExtraCredit', 'IncludeCumulativeGrade', 'Exempt', 'Missing', 'TotalPoints', 'TotalMaxPoints'];
+  async function loadPerf(c, uid) {
+    let mp = c.mp;
+    if (!mp) {
+      const list = encodeURIComponent(JSON.stringify([{ DurationId: c.duration, LeadSectionList: [{ LeadSectionId: c.id }] }]));
+      const mps = await api(`/api/gradebook/GradeBookMyDayMarkingPeriods?durationSectionList=${list}&userId=${uid}&personaId=2`);
+      mp = (mps.find(m => m.CurrentMarkingPeriod) || mps[0] || {}).MarkingPeriodId;
+    }
+    const [rows, setup] = await Promise.all([
+      api(`/api/gradebook/AssignmentPerformanceStudent?sectionId=${c.id}&markingPeriodId=${mp}&studentId=${uid}`),
+      api(`/api/gradebook/SetupGet?sectionId=${c.id}&setupBy=1`).catch(() => [])
+    ]);
+    const st = (setup || []).filter(x => x.MarkingPeriodId === mp);
+    const cats = {};
+    for (const r of rows) {
+      if (!r.IncludeCumulativeGrade || r.TotalMaxPoints == null) continue;
+      const w = (st.find(x => x.AssignmentTypeId === r.AssignmentTypeId) || {}).Weight;
+      cats[r.AssignmentTypeId] = { name: r.AssignmentType, p: +r.TotalPoints || 0, m: +r.TotalMaxPoints || 0, ec: /extra credit/i.test(r.AssignmentType), w: w > 0 ? w : 0 };
+    }
+    for (const x of st) if (!cats[x.AssignmentTypeId] && x.InUse !== false) cats[x.AssignmentTypeId] = { name: x.AssignmentType.replace(/\s*\([^)]*\)$/, ''), p: 0, m: 0, ec: /extra credit/i.test(x.AssignmentType), w: x.Weight > 0 ? x.Weight : 0 };
+    return {
+      mp, method: (st[0] || {}).CalcMethod || 1, cats,
+      rows: rows.filter(r => r.Points != null && r.Points !== '').map(r => Object.fromEntries(KEEP.map(k => [k, r[k]])))
+        .sort((a, b) => (parseBB(b.DateDue) || 0) - (parseBB(a.DateDue) || 0))
+    };
+  }
+
+  // grade math, matches the portal (checked against every class)
+  function calcGrade(perf, addCat, addPts, addMax) {
+    const cats = Object.entries(perf.cats).map(([id, c]) => {
+      const x = { ...c };
+      if (String(id) === String(addCat)) { x.p += addPts; if (!x.ec) x.m += addMax; }
+      return x;
+    });
+    if (perf.method === 3) {
+      let ws = 0, acc = 0;
+      for (const c of cats) { if (!c.w || !c.m) continue; ws += c.w; acc += c.w * c.p / c.m; }
+      return ws ? acc / ws * 100 : null;
+    }
+    let p = 0, m = 0;
+    for (const c of cats) { p += c.p; if (!c.ec) m += c.m; }
+    return m ? p / m * 100 : null;
+  }
+
   async function load() {
     S.err = null;
+    S.loading = true;
     try {
       const ctx = await api('/api/webapp/context');
       const uid = ctx.UserInfo.UserId;
+      if (!S.data) { const cached = readCache(uid); if (cached) { S.data = cached; S.noAnim = false; render(); } }
+      if (S.data && S.data.uid !== uid) S.data = null;
+      const shown = !!S.data;
       const now = new Date();
       const yl = encodeURIComponent(yearLabel(now));
       const terms = await api(`/api/DataDirect/StudentGroupTermList/?studentUserId=${uid}&schoolYearLabel=${yl}&personaId=2`);
       const dur = terms.filter(t => t.CurrentInd === 1 && t.OfferingType === 1).map(t => t.DurationId);
-      const from = addDays(now, -30), to = addDays(now, 40);
+      const from = new Date(now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1, 7, 1), to = addDays(now, 40);
       const [classes, asgRaw, today] = await Promise.all([
         api(`/api/datadirect/ParentStudentUserClassesGet?userId=${uid}&schoolYearLabel=${yl}&memberLevel=3&persona=2&durationList=${encodeURIComponent(dur.join(','))}&markingPeriodId=`),
         api(`/api/DataDirect/AssignmentCenterAssignments/?format=json&filter=2&dateStart=${encodeURIComponent(mdY(from))}&dateEnd=${encodeURIComponent(mdY(to))}&persona=2&statusList=&sectionList=`),
@@ -401,8 +493,12 @@
         grade: c.cumgrade != null && !isNaN(parseFloat(c.cumgrade)) ? parseFloat(c.cumgrade) : null
       }));
 
+      await Promise.all(cls.filter(c => c.grade != null).map(c => loadPerf(c, uid).then(p => { c.perf = p; }).catch(() => {})));
+
       const asg = asgRaw.map(a => ({
-        ...a, _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
+        assignment_status: a.assignment_status, assignment_index_id: a.assignment_index_id, assignment_id: a.assignment_id,
+        assignment_type: a.assignment_type, major: a.major, missing_ind: a.missing_ind, section_id: a.section_id,
+        _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
         _class: nameOf.get(a.section_id) || clean(a.groupname)
       }));
       asg.forEach(a => { a._lateOrig = isLate(a); });
@@ -413,26 +509,40 @@
         api(`/api/schedule/ScheduleCurrentDayAnnouncmentParentStudent/?mydayDate=&viewerId=${uid}&viewerPersonaId=2`).catch(() => [])
       ]);
       const annText = (ann || []).map(x => text(x.Announcement)).filter(Boolean).join(' ');
-      S.data = { uid, yl: decodeURIComponent(yl), first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, att: (att || []).sort((a, b) => a.sort_order - b.sort_order), rc: (rc || []).filter(r => !r.OnHold), ann: annText, at: new Date() };
+      // new grades since last visit
+      const graded = cls.flatMap(c => (c.perf ? c.perf.rows : []).map(r => ({ ...r, _class: c.name, _cid: c.id })));
+      let seen = getSeen(uid);
+      if (!seen) { seen = new Set(graded.map(r => r.AssignmentIndexId)); setSeen(uid, seen); }
+      const fresh = graded.filter(r => !seen.has(r.AssignmentIndexId)).sort((a, b) => (parseBB(b.DateDue) || 0) - (parseBB(a.DateDue) || 0));
+
+      S.data = { uid, yl: decodeURIComponent(yl), first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, att: (att || []).sort((a, b) => a.sort_order - b.sort_order), rc: (rc || []).filter(r => !r.OnHold), ann: annText, fresh, at: new Date() };
       S.week = null;
+      S.detail.clear();
+      writeCache(S.data);
+      S.noAnim = shown;
     } catch (e) {
-      S.err = e;
+      if (!S.data) S.err = e; else S.staleErr = true;
     }
+    S.loading = false;
     render();
+    S.noAnim = false;
+  }
+
+  function markSeen() {
+    const seen = getSeen(S.data.uid) || new Set();
+    for (const r of S.data.fresh || []) seen.add(r.AssignmentIndexId);
+    setSeen(S.data.uid, seen);
+    S.data.fresh = [];
+    writeCache(S.data);
+    S.noAnim = true; render(); S.noAnim = false;
   }
 
   async function loadDetail(c) {
     if (S.detail.has(c.id)) return;
     S.detail.set(c.id, 'loading');
     try {
-      let mp = c.mp;
-      if (!mp) {
-        const list = encodeURIComponent(JSON.stringify([{ DurationId: c.duration, LeadSectionList: [{ LeadSectionId: c.id }] }]));
-        const mps = await api(`/api/gradebook/GradeBookMyDayMarkingPeriods?durationSectionList=${list}&userId=${S.data.uid}&personaId=2`);
-        mp = (mps.find(m => m.CurrentMarkingPeriod) || mps[0] || {}).MarkingPeriodId;
-      }
-      const rows = await api(`/api/datadirect/GradeBookPerformanceAssignmentStudentList/?sectionId=${c.id}&markingPeriodId=${mp}&studentUserId=${S.data.uid}`);
-      S.detail.set(c.id, rows.filter(r => r.Points != null && r.Points !== '').sort((a, b) => (parseBB(b.DateDue) || 0) - (parseBB(a.DateDue) || 0)));
+      if (!c.perf) c.perf = await loadPerf(c, S.data.uid);
+      S.detail.set(c.id, c.perf.rows);
     } catch {
       S.detail.set(c.id, 'error');
     }
@@ -468,6 +578,8 @@
     try { await post('/api/assignment2/assignmentstatusupdate', { assignmentIndexId: a.assignment_index_id, assignmentStatus: a.assignment_status }); }
     catch { a.assignment_status = prev; paintRow(a, bub, row); bub.classList.remove('shake'); void bub.offsetWidth; bub.classList.add('shake'); }
   }
+
+  const alertBar = msg => { const t = h('div', { class: 'toast glass' }, msg); document.body.appendChild(t); setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3600); };
 
   // ---------- assignment sheet ----------
   const richText = html => {
@@ -568,7 +680,7 @@
   const portalLink = (id, idx) => `/app/student?svcid=edu#assignmentdetail/${id}/${idx}/0/studentmyday--assignment-center`;
   const asgLink = a => portalLink(a.assignment_id, a.assignment_index_id);
   let iCounter = 0;
-  const rise = el => { el.classList.add('rise'); el.style.setProperty('--i', iCounter++); return el; };
+  const rise = el => { if (S.noAnim) return el; el.classList.add('rise'); el.style.setProperty('--i', iCounter++); return el; };
 
   // persistent shell (so the tab pill can slide between pages)
   const tabs = h('div', { class: 'tabs glass' });
@@ -683,7 +795,17 @@
       rise(h('div', { class: 'label' }, h('span', null, 'Due next'), h('a', { href: '#/work' }, 'All work', icon('chev', 14)))),
       rise(h('div', { class: 'card glass' }, upcoming.length ? upcoming.slice(0, 6).map(a => asgRow(a, { showDay: true })) : h('div', { class: 'quiet' }, 'You’re clear.'))));
 
-    return [hero, h('section', { class: 'cols wrap' }, sched, dueNext)];
+    const fresh = d.fresh || [];
+    const newCard = fresh.length ? h('section', { class: 'wrap', style: 'padding-bottom:22px' },
+      rise(h('div', { class: 'label' }, h('span', null, `New grades · ${fresh.length}`), h('button', { class: 'linkbtn', onclick: markSeen }, 'Mark seen', icon('check', 14)))),
+      rise(h('div', { class: 'card glass newgrades' }, fresh.slice(0, 8).map(r => {
+        const pct = r.AssignmentPercentage != null ? Math.round(r.AssignmentPercentage) : (r.MaxPoints ? Math.round(r.Points / r.MaxPoints * 100) : null);
+        return rise(h('a', { class: 'row', href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: r._class, _due: parseBB(r.DateDue), assignment_status: 4 }); } },
+          h('div', { class: 'bub score ' + (pct >= 90 ? 'hi' : pct >= 80 ? 'mid' : 'lo') }, pct != null ? String(pct) : '–'),
+          h('div', { class: 'main' }, h('div', { class: 't' }, text(r.AssignmentShortDescription)), h('div', { class: 'sub' }, [r._class, r.AssignmentType].filter(Boolean).join(' · '))),
+          h('div', { class: 'end' }, `${r.Points}/${r.MaxPoints}`)));
+      })))) : null;
+    return [hero, newCard, h('section', { class: 'cols wrap' }, sched, dueNext)];
   }
 
   function workView() {
@@ -709,7 +831,30 @@
     if (late.length) {
       const sec = h('div', { class: 'day' }, rise(h('div', { class: 'label', style: 'color:var(--red)' }, h('span', null, 'Overdue'), h('span', null, String(late.length)))));
       if (S.showLate) sec.appendChild(rise(h('div', { class: 'card glass' }, late.map(a => asgRow(a, { showDay: true })))));
-      sec.appendChild(rise(h('button', { class: 'chip glass red more', onclick: () => { S.showLate = !S.showLate; render(); } }, icon('bolt', 16), S.showLate ? 'Hide overdue' : `Show ${late.length} overdue`)));
+      const undone = late.filter(a => !isDone(a));
+      const bulk = h('div', { class: 'bulk' });
+      const paintBulk = () => {
+        if (S.bulk && S.bulk.running) return mount(bulk, h('span', { class: 'chip glass' }, icon('refresh', 16), `Marking ${S.bulk.done}/${S.bulk.total}…`));
+        if (S.bulk && S.bulk.confirm) return mount(bulk,
+          h('span', { class: 'confirm' }, `Mark all ${undone.length} overdue as done?`),
+          h('button', { class: 'chip glass', onclick: runBulk }, icon('check', 16), 'Yes, mark done'),
+          h('button', { class: 'chip glass', onclick: () => { S.bulk = null; paintBulk(); } }, 'Cancel'));
+        mount(bulk,
+          h('button', { class: 'chip glass red', onclick: () => { S.showLate = !S.showLate; render(); } }, icon('bolt', 16), S.showLate ? 'Hide overdue' : `Show ${late.length} overdue`),
+          undone.length ? h('button', { class: 'chip glass', onclick: () => { S.bulk = { confirm: true }; paintBulk(); } }, icon('check', 16), 'Mark all done') : null);
+      };
+      const runBulk = async () => {
+        S.bulk = { running: true, done: 0, total: undone.length };
+        paintBulk();
+        let failed = 0;
+        for (const a of undone) { const ok = await setStatus(a, 1); if (!ok) failed++; S.bulk.done++; paintBulk(); }
+        S.bulk = null;
+        writeCache(S.data);
+        S.noAnim = true; render(); S.noAnim = false;
+        if (failed) alertBar(`${failed} couldn’t be updated. Try again.`);
+      };
+      paintBulk();
+      sec.appendChild(rise(h('div', { class: 'more' }, bulk)));
       list.appendChild(sec);
     }
     return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Work')), filters), list];
@@ -720,13 +865,69 @@
     if (det === 'error') return h('div', { class: 'quiet' }, 'Couldn’t load scores.');
     if (!det.length) return h('div', { class: 'quiet' }, 'No graded work yet.');
     return det.map((r, i) => {
-      const row = h('a', { class: 'row rise', style: `--i:${i}`, href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: '', _due: parseBB(r.DateDue), assignment_status: 4 }); } },
+      const isNew = (S.data.fresh || []).some(f => f.AssignmentIndexId === r.AssignmentIndexId);
+      const row = h('a', { class: 'row rise' + (isNew ? ' isnew' : ''), style: `--i:${i}`, href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: '', _due: parseBB(r.DateDue), assignment_status: 4 }); } },
         h('div', { class: 'bub' }, icon(typeIcon(r.AssignmentType || ''), 15)),
         h('div', { class: 'main' }, h('div', { class: 't' }, text(r.AssignmentShortDescription)), h('div', { class: 'sub' }, r.AssignmentType || '')),
         h('div', { class: 'end' }, `${r.Points}/${r.MaxPoints}`),
         h('div', { class: 'pct' }, r.AssignmentPercentage != null ? Math.round(r.AssignmentPercentage) + '%' : ''));
       return row;
     });
+  }
+
+  function whatIf(c) {
+    const perf = c.perf;
+    const cats = Object.entries(perf.cats).filter(([, x]) => !x.ec && (perf.method !== 3 || x.w));
+    if (!cats.length) return null;
+    if (!S.calc) S.calc = {};
+    const st = S.calc[c.id] || (S.calc[c.id] = {
+      cat: (cats.find(([, x]) => /test|exam/i.test(x.name)) || cats[0])[0],
+      max: null, target: Math.max(60, Math.floor(c.grade / 10) * 10), score: null
+    });
+    const typicalMax = id => {
+      const ms = perf.rows.filter(r => String(r.AssignmentTypeId) === String(id) && !r.ExtraCredit).map(r => +r.MaxPoints).filter(x => x > 0).sort((a, b) => a - b);
+      return ms.length ? ms[Math.floor(ms.length / 2)] : 100;
+    };
+    if (st.max == null) st.max = typicalMax(st.cat);
+    if (st.score == null) st.score = Math.round(st.max * 0.9 * 2) / 2;
+
+    const box = h('div', { class: 'calc glass' });
+    const fmt = x => (Math.round(x * 2) / 2).toString();
+    const paint = () => {
+      const cur = calcGrade(perf, null, 0, 0);
+      const withScore = calcGrade(perf, st.cat, st.score, st.max);
+      const at = x => calcGrade(perf, st.cat, x, st.max);
+      let need;
+      if (at(0) >= st.target) need = h('span', null, 'Even a ', h('b', null, '0'), ` keeps you at ${st.target}%+.`);
+      else if (at(st.max) < st.target) need = h('span', null, `Can’t reach ${st.target}% with this one. A perfect score gets you `, h('b', null, at(st.max).toFixed(1) + '%'), '.');
+      else {
+        let lo = 0, hi = st.max;
+        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (at(mid) >= st.target) hi = mid; else lo = mid; }
+        const x = Math.ceil(hi * 2) / 2;
+        need = h('span', null, `To stay at ${st.target}%+, you need `, h('b', null, `${fmt(x)}/${fmt(st.max)}`), ` (${Math.round(x / st.max * 100)}%).`);
+      }
+      const delta = withScore - cur;
+      mount(box,
+        h('div', { class: 'calc-h' }, icon('grades', 16), 'What if'),
+        h('div', { class: 'pills' }, cats.map(([id, x]) => h('button', {
+          class: 'pill glass' + (String(id) === String(st.cat) ? ' on' : ''),
+          onclick: () => { st.cat = id; st.max = typicalMax(id); st.score = Math.round(st.max * 0.9 * 2) / 2; paint(); }
+        }, x.name + (perf.method === 3 ? ` · ${x.w}%` : '')))),
+        h('div', { class: 'calc-row' },
+          h('label', null, 'Out of', h('input', { type: 'number', min: '1', step: '0.5', inputmode: 'decimal', value: fmt(st.max), onchange: e => { const v = parseFloat(e.target.value); if (v > 0) { st.max = v; st.score = Math.min(st.score, v); } paint(); } })),
+          h('label', null, 'Target %', h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(st.target), onchange: e => { const v = parseFloat(e.target.value); if (v >= 0) st.target = v; paint(); } }))),
+        h('div', { class: 'need' }, need),
+        h('div', { class: 'slide' },
+          h('input', { type: 'range', min: '0', max: String(st.max), step: '0.5', value: String(st.score), oninput: e => {
+            st.score = parseFloat(e.target.value);
+            const g = calcGrade(perf, st.cat, st.score, st.max), dd = g - cur;
+            box.querySelector('.res').textContent = `${fmt(st.score)}/${fmt(st.max)} → ${g.toFixed(2)}%`;
+            const dl = box.querySelector('.delta'); dl.textContent = `${dd >= 0 ? '+' : ''}${dd.toFixed(2)}`; dl.className = 'delta ' + (dd >= 0 ? 'up' : 'down');
+          } }),
+          h('div', { class: 'res-row' }, h('span', { class: 'res' }, `${fmt(st.score)}/${fmt(st.max)} → ${withScore.toFixed(2)}%`), h('span', { class: 'delta ' + (delta >= 0 ? 'up' : 'down') }, `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`))));
+    };
+    paint();
+    return box;
   }
 
   function gradesView() {
@@ -736,7 +937,7 @@
     const C = 2 * Math.PI * 22;
     const after = [];
     const inners = new Map();
-    S.onDetail = c => { const el = inners.get(c.id); if (el && route() === 'grades') mount(el, detailContent(S.detail.get(c.id))); };
+    S.onDetail = c => { const el = inners.get(c.id); if (el && route() === 'grades') mount(el, c.perf ? [whatIf(c), detailContent(c.perf.rows)] : detailContent(S.detail.get(c.id))); };
     for (const c of sorted) {
       const has = c.grade != null;
       const isOpen = S.open.has(c.id);
@@ -744,28 +945,30 @@
       const ring = h('div', { class: 'ring' + (has ? '' : ' na') });
       const svg = document.createElementNS(SVGNS, 'svg');
       svg.setAttribute('viewBox', '0 0 52 52'); svg.setAttribute('width', 52); svg.setAttribute('height', 52);
-      svg.innerHTML = `<circle class="trk" cx="26" cy="26" r="22" fill="none" stroke-width="4"/><circle class="arc" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"/>`;
+      const off0 = has && S.noAnim ? C * (1 - Math.min(100, c.grade) / 100) : C;
+      svg.innerHTML = `<circle class="trk" cx="26" cy="26" r="22" fill="none" stroke-width="4"/><circle class="arc" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off0}"/>`;
       ring.appendChild(svg);
       if (!has) ring.appendChild(h('b', null, '–'));
       if (has) after.push(() => { svg.querySelector('.arc').style.strokeDashoffset = C * (1 - Math.min(100, c.grade) / 100); });
 
-      const num = has ? h('div', { class: 'num' }, '0.0', h('small', null, '%')) : h('div', { class: 'num na' }, 'not posted');
-      if (has) after.push(() => countUp(num, c.grade));
+      const num = has ? h('div', { class: 'num' }, S.noAnim ? c.grade.toFixed(1) : '0.0', h('small', null, '%')) : h('div', { class: 'num na' }, 'not posted');
+      if (has && !S.noAnim) after.push(() => countUp(num, c.grade));
+      const nNew = (d.fresh || []).filter(r => r._cid === c.id).length;
 
       const card = h('div', { class: 'gcard glass' + (isOpen ? ' open' : '') });
       card.appendChild(h(has ? 'button' : 'div', {
         class: 'grade',
         onclick: has ? () => {
           if (S.open.has(c.id)) { S.open.delete(c.id); card.classList.remove('open'); }
-          else { S.open.add(c.id); card.classList.add('open'); if (!S.detail.has(c.id)) loadDetail(c); }
+          else { S.open.add(c.id); card.classList.add('open'); if (!c.perf && !S.detail.has(c.id)) loadDetail(c); }
         } : null
       },
         ring,
-        h('div', { class: 'main' }, h('div', { class: 't' }, c.name), h('div', { class: 'sub' }, c.teacher || '')),
+        h('div', { class: 'main' }, h('div', { class: 't' }, c.name, nNew ? h('span', { class: 'newtag' }, `${nNew} new`) : null), h('div', { class: 'sub' }, c.teacher || '')),
         num,
         has ? h('span', { class: 'chev' }, icon('chev', 16)) : null));
 
-      const inner = h('div', { class: 'inner' }, detailContent(S.detail.get(c.id)));
+      const inner = h('div', { class: 'inner' }, c.perf ? [whatIf(c), detailContent(c.perf.rows)] : detailContent(S.detail.get(c.id)));
       inners.set(c.id, inner);
       card.appendChild(h('div', { class: 'detail' }, h('div', null, inner)));
       wrap.appendChild(rise(card));
@@ -844,7 +1047,7 @@
     if (!S.data) { mount(main, h('section', { class: 'hero wrap' }, rise(h('h1', null, h('span', null, '…'))))); return; }
     const r = route();
     mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : todayView());
-    mount(footEl, `Updated ${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`);
+    mount(footEl, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`);
   }
 
   window.addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
