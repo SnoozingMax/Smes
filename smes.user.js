@@ -717,8 +717,12 @@
       return (ev || []).filter(e => !e.Cancelled).map(e => {
         const st = parseBB(e.StartDate), en = parseBB(e.EndDate) || st;
         const allDay = e.AllDay || (st && st.getHours() === 0 && st.getMinutes() === 0);
-        return { title: (e.Title || '').trim(), desc: text(e.BriefDescription), where: (e.Location || '').replace(/\s-\s\d+$/, ''), group: e.GroupName, st, en, allDay };
-      }).filter(e => { const k = e.title + '|' + (e.st && e.st.getTime()); if (!e.st || seen.has(k)) return false; seen.add(k); return true; })
+        const game = /^game$/i.test(e.EventType || '') || /\bgame\b/i.test(e.Title || '');
+        return { title: (e.Title || '').trim(), desc: text(e.BriefDescription), where: (e.Location || '').replace(/\s-\s\d+$/, ''), group: e.GroupName, st, en, allDay, game };
+      })
+        // skip after-school stuff (clubs, rehearsals, concerts, practices) but keep games
+        .filter(e => e.allDay || e.game || !e.st || (e.st.getHours() * 60 + e.st.getMinutes()) < 15 * 60)
+        .filter(e => { const k = e.title + '|' + (e.st && e.st.getTime()); if (!e.st || seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => a.st - b.st);
     })().catch(() => []);
     const [scheds, events] = await Promise.all([Promise.all(days.map(d => loadDay(d).catch(() => []))), evP]);
