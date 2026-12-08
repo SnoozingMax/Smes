@@ -226,6 +226,14 @@
   .seg{display:flex;gap:6px;margin-top:18px;padding:4px;border-radius:999px;width:max-content;max-width:100%}
   .seg button{height:36px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--mid);display:flex;align-items:center;gap:6px;transition:background .25s,color .25s}
   .seg button.on{background:var(--solid);color:var(--on-solid)}
+  .worktabs{margin-top:20px}
+  .segbtn{height:38px;padding:0 15px;border-radius:999px;font-size:14px;color:var(--mid);display:flex;align-items:center;gap:7px;text-decoration:none;transition:background .25s,color .25s}
+  .segbtn:hover{color:var(--ink)}
+  .segbtn.on{background:var(--solid);color:var(--on-solid)}
+  .segbtn.on.miss{background:var(--red);color:#fff}
+  .segbtn .cnt{font-size:12px;font-weight:650;padding:1px 7px;border-radius:999px;background:var(--glass-hi);font-variant-numeric:tabular-nums}
+  .segbtn .cnt.red{background:var(--red-glass);color:var(--red)}
+  .segbtn.on .cnt{background:rgba(0,0,0,.12);color:inherit}
   .seg button.on.prog{background:#f5b942;color:#1a1305}
   .seg button.on.fin{background:#3ddc97;color:#06170f}
   .sh-sec{margin-top:22px}
@@ -679,7 +687,8 @@
   }
 
   // ---------- views ----------
-  const route = () => (location.hash.replace(/^#\/?/, '') || 'today');
+  const route = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'today');
+  const subroute = () => location.hash.replace(/^#\/?/, '').split('/')[1] || '';
   const portalLink = (id, idx) => `/app/student?svcid=edu#assignmentdetail/${id}/${idx}/0/studentmyday--assignment-center`;
   const asgLink = a => portalLink(a.assignment_id, a.assignment_index_id);
   let iCounter = 0;
@@ -781,7 +790,7 @@
     const chips = h('div', { class: 'chips' });
     if (tdy) chips.appendChild(rise(h('a', { class: 'chip glass', href: '#/work' }, icon('today', 16), h('span', { class: 'n' }, tdy), 'due today')));
     if (tmr) chips.appendChild(rise(h('a', { class: 'chip glass', href: '#/work' }, icon('work', 16), h('span', { class: 'n' }, tmr), 'due tomorrow')));
-    if (late.length) chips.appendChild(rise(h('a', { class: 'chip glass red', href: '#/work', onclick: () => { S.showLate = true; } }, icon('bolt', 16), h('span', { class: 'n' }, late.length), 'missing')));
+    if (late.length) chips.appendChild(rise(h('a', { class: 'chip glass red', href: '#/work/missing' }, icon('bolt', 16), h('span', { class: 'n' }, late.length), 'missing')));
     if (!tdy && !tmr && !late.length) chips.appendChild(rise(h('span', { class: 'chip glass' }, icon('star', 16), 'Nothing due soon')));
 
     const hero = h('section', { class: 'hero wrap' },
@@ -822,31 +831,39 @@
 
   function workView() {
     const d = S.data, now = new Date();
+    const missingMode = subroute() === 'missing';
+    const today0 = day0(now);
     const classes = [...new Set(d.asg.map(a => a._class))].sort();
     const pass = a => S.filter === 'all' || a._class === S.filter;
-    const open = d.asg.filter(a => (!isDone(a) || a._touched) && pass(a));
-    const today0 = day0(now);
-    const late = d.asg.filter(a => isLate(a) && pass(a)).sort((a, b) => b._due - a._due);
-    const upcoming = open.filter(a => !a._lateOrig && a._due >= today0).sort((a, b) => a._due - b._due);
-    const groups = new Map();
-    for (const a of upcoming) { const k = day0(a._due || now).getTime(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+    const allMissing = d.asg.filter(isLate);
+    const allUpcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && a._due >= today0);
+    const late = allMissing.filter(pass).sort((a, b) => b._due - a._due);
+    const upcoming = allUpcoming.filter(pass).sort((a, b) => a._due - b._due);
+
+    const seg = h('div', { class: 'seg glass worktabs' },
+      h('a', { class: 'segbtn' + (!missingMode ? ' on' : ''), href: '#/work' }, icon('work', 15), 'Upcoming', h('span', { class: 'cnt' }, allUpcoming.filter(a => !isDone(a)).length)),
+      h('a', { class: 'segbtn' + (missingMode ? ' on miss' : ''), href: '#/work/missing' }, icon('bolt', 15), 'Missing', h('span', { class: 'cnt' + (allMissing.length ? ' red' : '') }, allMissing.length)));
 
     const filters = h('div', { class: 'filters' },
       ['all', ...classes].map(c => rise(h('button', { class: 'pill glass' + (S.filter === c ? ' on' : ''), onclick: () => { S.filter = c; render(); } }, c === 'all' ? 'All classes' : c))));
 
     const list = h('div', { class: 'work wrap' });
-    if (!groups.size && !late.length) list.appendChild(rise(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Nothing here.'))));
-    for (const [k, items] of groups) {
-      list.appendChild(h('div', { class: 'day' },
-        rise(h('div', { class: 'label' }, h('span', null, dayName(new Date(k))), h('span', null, String(items.length)))),
-        rise(h('div', { class: 'card glass' }, items.map(a => asgRow(a))))));
-    }
-    if (late.length) {
-      list.appendChild(h('div', { class: 'day' },
-        rise(h('div', { class: 'label', style: 'color:var(--red)' }, h('span', null, 'Missing · marked by your teacher'), h('span', null, String(late.length)))),
+    if (missingMode) {
+      if (!late.length) list.appendChild(rise(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, S.filter === 'all' ? 'Nothing missing. Nice.' : 'Nothing missing in this class.'))));
+      else list.appendChild(h('div', { class: 'day' },
+        rise(h('div', { class: 'label' }, h('span', null, 'Marked missing by your teacher'), h('span', null, String(late.length)))),
         rise(h('div', { class: 'card glass' }, late.map(a => asgRow(a, { showDay: true }))))));
+    } else {
+      const groups = new Map();
+      for (const a of upcoming) { const k = day0(a._due || now).getTime(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+      if (!groups.size) list.appendChild(rise(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Nothing coming up.'))));
+      for (const [k, items] of groups) {
+        list.appendChild(h('div', { class: 'day' },
+          rise(h('div', { class: 'label' }, h('span', null, dayName(new Date(k))), h('span', null, String(items.length)))),
+          rise(h('div', { class: 'card glass' }, items.map(a => asgRow(a))))));
+      }
     }
-    return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Work')), filters), list];
+    return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Work')), rise(seg), filters), list];
   }
 
   function detailContent(det) {
