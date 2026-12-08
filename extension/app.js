@@ -114,10 +114,8 @@
   .tab{position:relative;z-index:1;display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:999px;color:var(--mid);font-size:14px;transition:color .25s}
   .tab:hover,.tab.on{color:var(--ink)}
   .tab svg{transition:transform .35s var(--ease)}
-  .tab:hover svg{transform:scale(1.12) rotate(-6deg)}
   .ibtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--mid);box-shadow:var(--shadow);
     transition:transform .3s var(--ease),color .2s,background .2s}
-  .ibtn:hover{color:var(--ink);background:var(--glass-hi);transform:translateY(-2px) scale(1.05)}
   .ibtn:active{transform:scale(.92)}
   .ibtn.spin svg{animation:spin .8s var(--ease)}
   .ibtn.spinning svg{animation:spin .9s linear infinite}
@@ -139,7 +137,6 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
   .chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px 0 12px;border-radius:999px;font-size:14px;color:var(--ink);
     transition:transform .3s var(--ease),background .2s}
-  a.chip:hover{transform:translateY(-2px);background:var(--glass-hi)}
   .chip .n{font-weight:650;font-variant-numeric:tabular-nums}
   .chip.red{background:var(--red-glass);border-color:rgba(255,90,60,.25);color:var(--red)}
   .chip svg{opacity:.8}
@@ -147,14 +144,11 @@
   .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;padding-bottom:40px;align-items:start}
   .label{font-size:12px;color:var(--soft);margin:0 6px 10px;display:flex;justify-content:space-between;align-items:center;letter-spacing:.02em}
   .label a{display:inline-flex;align-items:center;gap:2px;transition:color .2s,gap .25s var(--ease)}
-  .label a:hover{color:var(--ink);gap:6px}
   .card{border-radius:24px;padding:6px;box-shadow:var(--shadow)}
   .row{display:flex;gap:14px;align-items:center;padding:11px 12px;border-radius:18px;transition:background .2s,transform .3s var(--ease)}
-  a.row:hover{background:var(--glass-hi)}
   a.row:active{transform:scale(.985)}
   .bub{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--glass-b);color:var(--mid);
     font-size:13px;font-weight:650;transition:transform .35s var(--ease)}
-  a.row:hover .bub{transform:scale(1.08) rotate(-8deg);color:var(--ink)}
   .main{flex:1;min-width:0}
   .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
   .sub{color:var(--soft);font-size:13px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -172,7 +166,6 @@
   .page-h h1{font-size:44px;font-weight:680;letter-spacing:-.045em;line-height:1}
   .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
   .pill{height:36px;padding:0 15px;border-radius:999px;font-size:13px;color:var(--mid);transition:background .25s,color .25s,transform .3s var(--ease)}
-  .pill:hover{color:var(--ink);transform:translateY(-1px)}
   .pill.on{background:var(--solid);color:var(--on-solid);border-color:transparent}
   .day{margin-top:26px}
   .work{padding-bottom:40px}
@@ -180,7 +173,6 @@
 
   .gcard{border-radius:24px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;transition:background .25s}
   .grade{display:flex;align-items:center;gap:16px;padding:16px 18px;width:100%;text-align:left}
-  button.grade:hover{background:var(--glass)}
   .lg{width:44px;flex:none;font-size:24px;font-weight:700;letter-spacing:-.04em;text-align:center;color:var(--soft)}
   .lg.na{font-size:16px}
   .lg.band-A{color:#3ddc97}.lg.band-B{color:#f5b942}.lg.band-C{color:#ff9a3c}.lg.band-D,.lg.band-F{color:var(--red)}
@@ -330,6 +322,17 @@
   .sec{margin-top:28px}
   @media(max-width:900px){.wk{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(210px,72%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:20px}.dcol{scroll-snap-align:start}}
   @media(max-width:700px){.mark .but{display:none}.cols{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
+  @media(hover:hover){
+    .tab:hover svg{transform:scale(1.12) rotate(-6deg)}
+    .ibtn:hover{color:var(--ink);background:var(--glass-hi);transform:translateY(-2px) scale(1.05)}
+    a.chip:hover{transform:translateY(-2px);background:var(--glass-hi)}
+    .label a:hover{color:var(--ink);gap:6px}
+    a.row:hover{background:var(--glass-hi)}
+    a.row:hover .bub{transform:scale(1.08) rotate(-8deg);color:var(--ink)}
+    .pill:hover{color:var(--ink);transform:translateY(-1px)}
+    button.grade:hover{background:var(--glass)}
+  }
+  .ibtn:active,.chip:active,.pill:active{transform:scale(.92)}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   `;
   head.appendChild(h('style', null, CSS));
