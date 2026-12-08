@@ -26,7 +26,7 @@
     }
     return e;
   };
-  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => k && parent.appendChild(k)); };
+  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
 
   // ---------- icons (24px, stroked) ----------
   const ICONS = {
