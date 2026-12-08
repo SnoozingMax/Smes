@@ -287,6 +287,7 @@
   .confirm{color:var(--mid);font-size:14px;margin-right:4px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:12px 18px;border-radius:999px;font-size:14px;animation:up .35s var(--ease);transition:opacity .3s}
   .toast.out{opacity:0}
+  .online{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-size:11px;font-weight:600;color:#a995ff;vertical-align:1px}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -545,6 +546,7 @@
       const asg = asgRaw.map(a => ({
         assignment_status: a.assignment_status, assignment_index_id: a.assignment_index_id, assignment_id: a.assignment_id,
         assignment_type: a.assignment_type, major: a.major, missing_ind: a.missing_ind, section_id: a.section_id,
+        online: !!(a.assessment_ind || a.new_assessment_ind || a.lti_ind),
         _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
         _class: nameOf.get(a.section_id) || clean(a.groupname)
       }));
@@ -810,10 +812,11 @@
     const row = h('a', { class: cls, href: asgLink(a) }, bub,
       h('div', { class: 'main' },
         h('div', { class: 't', title: a._title }, a._title),
-        h('div', { class: 'sub' }, [a._class, a.assignment_type, a.major ? 'major' : null].filter(Boolean).join(' · '))),
+        h('div', { class: 'sub' }, [a._class, a.assignment_type, a.major ? 'major' : null].filter(Boolean).join(' · '), a.online ? h('span', { class: 'online' }, icon('out', 11), 'Online · opens portal') : null)),
       h('div', { class: 'end' }, when));
     bub.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); cycleStatus(a, bub, row); });
-    row.addEventListener('click', e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openSheet(a, bub, row); });
+    // online tests/quizzes open in the official portal so nothing looks off to teachers
+    if (!a.online) row.addEventListener('click', e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openSheet(a, bub, row); });
     paintRow(a, bub, row);
     return rise(row);
   }
