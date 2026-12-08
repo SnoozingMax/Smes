@@ -1,6 +1,6 @@
 # smes
 
-A clean, fast replacement for the St. Margaret's student portal. It shows today's classes, what's due, and your grades. It lives at `smes.myschoolapp.com/max` and uses whatever account is signed in, so every student sees their own stuff.
+A clean, fast replacement for the St. Margaret's student portal: today's classes, a week view with school events and days off, everything that's due (tap the circle to mark it in progress or done), grades with every score, attendance, and report cards. It lives at `smes.myschoolapp.com/max` and uses whatever account is signed in, so every student sees their own stuff.
 
 ## Laptop (Chrome / Brave)
 

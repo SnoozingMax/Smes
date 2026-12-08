@@ -26,7 +26,7 @@
     }
     return e;
   };
-  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => k && parent.appendChild(k)); };
+  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
 
   // ---------- icons (24px, stroked) ----------
   const ICONS = {
@@ -43,7 +43,14 @@
     layers: '<path d="M12 3.5l8.5 4.7-8.5 4.7-8.5-4.7z"/><path d="M3.5 13l8.5 4.7 8.5-4.7"/>',
     book: '<path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10"/>',
     dot: '<circle cx="12" cy="12" r="3.2"/>',
-    chev: '<path d="M9 6l6 6-6 6"/>'
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    week: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    half: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/>',
+    pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    doc: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5M10 13h5M10 16.5h5"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
   };
   const icon = (name, size = 18) => {
     const s = document.createElementNS(SVGNS, 'svg');
@@ -67,7 +74,7 @@
     --glass:rgba(255,255,255,.055);--glass-hi:rgba(255,255,255,.11);--glass-b:rgba(255,255,255,.10);
     --solid:#f4f4f6;--on-solid:#0b0b0d;--red:#ff5a3c;--red-glass:rgba(255,90,60,.14);
     --glow1:rgba(124,92,255,.22);--glow2:rgba(255,90,60,.14);--glow3:rgba(40,170,255,.12);
-    --shadow:0 10px 40px rgba(0,0,0,.35);
+    --shadow:0 10px 40px rgba(0,0,0,.35);--topbg:rgba(9,9,11,.72);
     --ease:cubic-bezier(.2,.8,.2,1);
   }
   html[data-theme=light]{
@@ -75,7 +82,7 @@
     --glass:rgba(255,255,255,.55);--glass-hi:rgba(255,255,255,.85);--glass-b:rgba(0,0,0,.07);
     --solid:#111114;--on-solid:#fff;--red:#e2421f;--red-glass:rgba(226,66,31,.10);
     --glow1:rgba(124,92,255,.18);--glow2:rgba(255,120,80,.16);--glow3:rgba(40,170,255,.14);
-    --shadow:0 10px 30px rgba(20,20,40,.08);
+    --shadow:0 10px 30px rgba(20,20,40,.08);--topbg:rgba(243,243,246,.75);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:var(--bg);min-height:100%}
@@ -91,7 +98,7 @@
   .wrap{max-width:800px;margin:0 auto;padding:0 24px}
 
   /* nav */
-  .top{position:sticky;top:0;z-index:10;padding:16px 0}
+  .top{position:sticky;top:0;z-index:10;padding:16px 0;background:var(--topbg);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
   .top .wrap{display:flex;align-items:center;gap:10px}
   .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px}
   .mark i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px var(--red);display:block}
@@ -186,6 +193,52 @@
   .pct{width:48px;text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
 
   .foot{color:var(--soft);font-size:12px;padding-bottom:40px;text-align:center}
+  /* status toggle */
+  .bub.tog{cursor:pointer;position:relative}
+  .bub.tog:active{transform:scale(.86)!important}
+  .bub.st-prog{color:#f5b942;border-color:rgba(245,185,66,.35);background:rgba(245,185,66,.12)}
+  .bub.st-done{background:var(--solid);color:var(--on-solid);border-color:transparent}
+  .bub.pop{animation:pop .45s var(--ease)}
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .bub.shake{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .row.done .t{text-decoration:line-through;text-decoration-color:var(--soft);color:var(--soft)}
+  .row.done .sub,.row.done .end{opacity:.6}
+  .row.done.late .end{color:var(--soft)}
+  /* announcement */
+  .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
+  .ann svg{flex:none;margin-top:2px;color:var(--ink)}
+  /* week */
+  .wide{max-width:1120px}
+  .wkhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+  .wkhead .range{color:var(--soft);font-size:15px;margin-top:8px}
+  .wknav{display:flex;gap:8px}
+  .wknav .ibtn{width:42px;height:42px}
+  .wk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-bottom:30px}
+  .dcol{border-radius:22px;padding:10px 8px 12px;box-shadow:var(--shadow);min-height:180px}
+  .dcol.today{background:var(--glass-hi)}
+  .dh{display:flex;align-items:baseline;gap:8px;padding:2px 8px 10px}
+  .dh .dn{font-size:26px;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .dh .dw{color:var(--soft);font-size:13px}
+  .dcol.today .dn{color:var(--red)}
+  .tag{display:block;font-size:12px;padding:6px 10px;border-radius:12px;margin:0 2px 6px;background:var(--red-glass);color:var(--red);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag.ev{background:rgba(124,92,255,.14);color:#a995ff}
+  html[data-theme=light] .tag.ev{color:#6a4cff}
+  .slot{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:12px;font-size:13px}
+  .slot .tm{color:var(--soft);font-size:11.5px;width:40px;flex:none;font-variant-numeric:tabular-nums}
+  .slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .slot.ev .nm{color:#a995ff}
+  html[data-theme=light] .slot.ev .nm{color:#6a4cff}
+  .dcol .none{color:var(--soft);font-size:13px;padding:6px 8px}
+  .datebub{display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1;font-size:14px}
+  .datebub small{font-size:9px;font-weight:600;color:var(--soft);text-transform:uppercase;margin-top:2px}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+  .stat{border-radius:22px;padding:16px 18px;box-shadow:var(--shadow)}
+  .stat .v{font-size:32px;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .stat .k{color:var(--soft);font-size:13px;margin-top:2px}
+  .sec{margin-top:28px}
+  @media(max-width:900px){.wk{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(210px,72%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:20px}.dcol{scroll-snap-align:start}}
   @media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   `;
@@ -234,7 +287,7 @@
   const isLate = a => !isDone(a) && (a.assignment_status === 2 || a.missing_ind || (a._due && a._due < new Date()));
 
   // ---------- state ----------
-  const S = { data: null, err: null, filter: 'all', showLate: false, open: new Set(), detail: new Map() };
+  const S = { data: null, err: null, filter: 'all', showLate: false, open: new Set(), detail: new Map(), week: null, weekOff: 0 };
 
   async function loadDay(d) {
     const items = await api(`/api/schedule/MyDayCalendarStudentList/?scheduleDate=${encodeURIComponent(mdY(d))}&personaId=2`);
@@ -318,8 +371,16 @@
         ...a, _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
         _class: nameOf.get(a.section_id) || clean(a.groupname)
       }));
+      asg.forEach(a => { a._lateOrig = isLate(a); });
 
-      S.data = { uid, first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, at: new Date() };
+      const [att, rc, ann] = await Promise.all([
+        api(`/api/datadirect/ParentStudentUserAttendance/?userId=${uid}&personaId=2&schoolYearLabel=${yl}`).catch(() => []),
+        api(`/api/Grading/StudentReportCardTemplateList?studentId=${uid}&schoolYearLabel=${yl}`).catch(() => []),
+        api(`/api/schedule/ScheduleCurrentDayAnnouncmentParentStudent/?mydayDate=&viewerId=${uid}&viewerPersonaId=2`).catch(() => [])
+      ]);
+      const annText = (ann || []).map(x => text(x.Announcement)).filter(Boolean).join(' ');
+      S.data = { uid, yl: decodeURIComponent(yl), first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, att: (att || []).sort((a, b) => a.sort_order - b.sort_order), rc: (rc || []).filter(r => !r.OnHold), ann: annText, at: new Date() };
+      S.week = null;
     } catch (e) {
       S.err = e;
     }
@@ -344,6 +405,58 @@
     S.onDetail ? S.onDetail(c) : render();
   }
 
+  // ---------- writes ----------
+  let csrf = null;
+  const post = async (p, body) => {
+    if (!csrf) csrf = await api('/api/security/csrftoken');
+    const go = () => fetch(p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json', RequestVerificationToken: csrf }, body: JSON.stringify(body) });
+    let r = await go();
+    if (r.status === 400 || r.status === 403) { csrf = await api('/api/security/csrftoken'); r = await go(); }
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json().catch(() => ({}));
+  };
+  // To do -> In progress -> Done -> To do
+  const nextStatus = st => st === 0 ? 1 : st === 1 ? -1 : 0;
+  async function cycleStatus(a, bub, row) {
+    if (a.assignment_status === 4) return; // graded, teacher owns it
+    const prev = a.assignment_status;
+    a._touched = true;
+    a.assignment_status = nextStatus(prev);
+    paintRow(a, bub, row, true);
+    try { await post('/api/assignment2/assignmentstatusupdate', { assignmentIndexId: a.assignment_index_id, assignmentStatus: a.assignment_status }); }
+    catch { a.assignment_status = prev; paintRow(a, bub, row); bub.classList.remove('shake'); void bub.offsetWidth; bub.classList.add('shake'); }
+  }
+
+  // ---------- week ----------
+  const monday = d => { const x = day0(d); const wd = x.getDay(); return addDays(x, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd); };
+  async function loadWeek() {
+    const start = addDays(monday(new Date()), S.weekOff * 7);
+    const key = start.getTime();
+    if (S.week && S.week.key === key && !S.week.err) return;
+    S.week = { key, start, days: null, events: null };
+    const days = Array.from({ length: 5 }, (_, i) => addDays(start, i));
+    const evEnd = addDays(start, 26);
+    const evP = (async () => {
+      const fmt = d => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+      const list = await api(`/api/mycalendar/list/?startDate=${encodeURIComponent(fmt(start))}&endDate=${encodeURIComponent(fmt(evEnd))}&settingsTypeId=1&calendarSetId=1&recentFilterSave=false`);
+      const want = /^(All School Calendar|School Schedules|Middle School|Class Events|Group Events|Games\/Practices|The Arts)$/;
+      const fs = list.filter(c => want.test(c.Calendar)).flatMap(c => (c.Filters || []).filter(f => f.Selected).map(f => f.CalendarId)).join(',');
+      const ev = await post('/api/mycalendar/events', { bulkURL: 'mycalendar/events', startDate: fmt(start), endDate: fmt(evEnd), filterString: fs, showPractice: true, recentSave: false });
+      const seen = new Set();
+      return (ev || []).filter(e => !e.Cancelled).map(e => {
+        const st = parseBB(e.StartDate), en = parseBB(e.EndDate) || st;
+        const allDay = e.AllDay || (st && st.getHours() === 0 && st.getMinutes() === 0);
+        return { title: (e.Title || '').trim(), desc: text(e.BriefDescription), where: (e.Location || '').replace(/\s-\s\d+$/, ''), group: e.GroupName, st, en, allDay };
+      }).filter(e => { const k = e.title + '|' + (e.st && e.st.getTime()); if (!e.st || seen.has(k)) return false; seen.add(k); return true; })
+        .sort((a, b) => a.st - b.st);
+    })().catch(() => []);
+    const [scheds, events] = await Promise.all([Promise.all(days.map(d => loadDay(d).catch(() => []))), evP]);
+    if (!S.week || S.week.key !== key) return;
+    S.week.days = days.map((d, i) => ({ d, sched: scheds[i] }));
+    S.week.events = events;
+    if (route() === 'week') render();
+  }
+
   // ---------- views ----------
   const route = () => (location.hash.replace(/^#\/?/, '') || 'today');
   const asgLink = a => `/lms-assignment/assignment/assignment-student-view/${a.assignment_index_id}`;
@@ -355,7 +468,7 @@
   const ind = h('span', { class: 'ind' });
   tabs.appendChild(ind);
   const tabEls = {};
-  for (const [id, label] of [['today', 'Today'], ['work', 'Work'], ['grades', 'Grades']]) {
+  for (const [id, label] of [['today', 'Today'], ['work', 'Work'], ['week', 'Week'], ['grades', 'Grades']]) {
     tabEls[id] = h('a', { class: 'tab', href: '#/' + (id === 'today' ? '' : id) }, icon(id, 17), h('span', null, label));
     tabs.appendChild(tabEls[id]);
   }
@@ -396,21 +509,35 @@
   function asgRow(a, { showDay = false } = {}) {
     const cls = 'row' + (isDone(a) ? ' done' : '') + (isLate(a) ? ' late' : '');
     const when = a._due ? (showDay ? dayName(a._due) + ' · ' : '') + tShort(a._due) : '';
-    return rise(h('a', { class: cls, href: asgLink(a) },
-      h('div', { class: 'bub' }, icon(typeIcon(a.assignment_type), 16)),
+    const bub = h('div', { class: 'bub tog', role: 'button', title: 'Tap: to do → in progress → done' });
+    const row = h('a', { class: cls, href: asgLink(a) }, bub,
       h('div', { class: 'main' },
         h('div', { class: 't', title: a._title }, a._title),
         h('div', { class: 'sub' }, [a._class, a.assignment_type, a.major ? 'major' : null].filter(Boolean).join(' · '))),
-      h('div', { class: 'end' }, when)));
+      h('div', { class: 'end' }, when));
+    bub.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); cycleStatus(a, bub, row); });
+    paintRow(a, bub, row);
+    return rise(row);
+  }
+
+  function paintRow(a, bub, row, animate) {
+    const st = a.assignment_status;
+    const done = st === 1 || st === 4;
+    bub.classList.toggle('st-done', done);
+    bub.classList.toggle('st-prog', st === 0);
+    mount(bub, icon(done ? 'check' : st === 0 ? 'half' : typeIcon(a.assignment_type), 16));
+    bub.title = st === 4 ? 'Graded' : done ? 'Done (tap to reset)' : st === 0 ? 'In progress (tap for done)' : 'To do (tap for in progress)';
+    row.classList.toggle('done', done);
+    if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
   }
 
   function todayView() {
     const d = S.data, now = new Date();
     const open = d.asg.filter(a => !isDone(a));
     const late = open.filter(isLate);
-    const upcoming = open.filter(a => !isLate(a)).sort((a, b) => a._due - b._due);
-    const tmr = upcoming.filter(a => same(a._due, addDays(now, 1))).length;
-    const tdy = upcoming.filter(a => same(a._due, now)).length;
+    const upcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig).sort((a, b) => a._due - b._due);
+    const tmr = upcoming.filter(a => !isDone(a) && same(a._due, addDays(now, 1))).length;
+    const tdy = upcoming.filter(a => !isDone(a) && same(a._due, now)).length;
 
     const onToday = same(d.schedDay, now);
     const cur = onToday && d.sched.find(s => s.start <= now && now < s.end);
@@ -427,7 +554,8 @@
 
     const hero = h('section', { class: 'hero wrap' },
       rise(h('h1', null, now.toLocaleDateString([], { weekday: 'long' }), h('br'), h('span', null, now.toLocaleDateString([], { month: 'long', day: 'numeric' })))),
-      rise(h('p', null, lead)), chips);
+      rise(h('p', null, lead)), chips,
+      d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null);
 
     const blockLetter = s => (/^([A-Z])\s*Block/i.exec(s.block || '') || [])[1] || (s.name[0] || '•');
     const schedLabel = onToday ? 'Classes' : `Classes · ${dayName(d.schedDay)}`;
@@ -454,9 +582,9 @@
     const d = S.data, now = new Date();
     const classes = [...new Set(d.asg.map(a => a._class))].sort();
     const pass = a => S.filter === 'all' || a._class === S.filter;
-    const open = d.asg.filter(a => !isDone(a) && pass(a));
-    const late = open.filter(isLate).sort((a, b) => b._due - a._due);
-    const upcoming = open.filter(a => !isLate(a)).sort((a, b) => a._due - b._due);
+    const open = d.asg.filter(a => (!isDone(a) || a._touched) && pass(a));
+    const late = open.filter(a => a._lateOrig).sort((a, b) => b._due - a._due);
+    const upcoming = open.filter(a => !a._lateOrig).sort((a, b) => a._due - b._due);
     const groups = new Map();
     for (const a of upcoming) { const k = day0(a._due || now).getTime(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
 
@@ -534,8 +662,61 @@
       card.appendChild(h('div', { class: 'detail' }, h('div', null, inner)));
       wrap.appendChild(rise(card));
     }
+    if (d.att && d.att.length) {
+      wrap.appendChild(h('div', { class: 'sec' },
+        rise(h('div', { class: 'label' }, h('span', null, 'Attendance'), h('span', null, 'this year'))),
+        h('div', { class: 'stats' }, d.att.map(x => rise(h('div', { class: 'stat glass' }, h('div', { class: 'v' }, x.excuse_count), h('div', { class: 'k' }, x.category_description)))))));
+    }
+    if (d.rc && d.rc.length) {
+      wrap.appendChild(h('div', { class: 'sec' },
+        rise(h('div', { class: 'label' }, h('span', null, 'Report cards'), h('span', null, String(d.rc.length)))),
+        rise(h('div', { class: 'card glass' }, [...d.rc].reverse().map(r => rise(h('a', { class: 'row', href: `/app/student#activereportgenerator/${r.ReportCardTemplateId}/|${d.yl}|1|${d.uid}|0|1|1/pdf/0` },
+          h('div', { class: 'bub' }, icon('doc', 16)),
+          h('div', { class: 'main' }, h('div', { class: 't' }, r.Name.replace(/^(Middle|Upper) School Grade Report\s*/i, '') || r.Name), h('div', { class: 'sub' }, r.Name)),
+          h('div', { class: 'end' }, icon('out', 14)))))))));
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => after.forEach(f => f())));
     return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Grades'))), wrap];
+  }
+
+  function weekView() {
+    const w = S.week, now = new Date();
+    const start = w ? w.start : addDays(monday(now), S.weekOff * 7);
+    const end = addDays(start, 4);
+    const fmtR = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const nav = h('div', { class: 'wknav' },
+      h('button', { class: 'ibtn glass', title: 'Previous week', onclick: () => { S.weekOff--; S.week = null; render(); } }, icon('back', 18)),
+      S.weekOff ? h('button', { class: 'pill glass', onclick: () => { S.weekOff = 0; S.week = null; render(); } }, 'This week') : null,
+      h('button', { class: 'ibtn glass', title: 'Next week', onclick: () => { S.weekOff++; S.week = null; render(); } }, icon('chev', 18)));
+    const head = h('section', { class: 'page-h wrap wide' }, h('div', { class: 'wkhead' },
+      h('div', null, rise(h('h1', null, S.weekOff === 0 ? 'This week' : S.weekOff === 1 ? 'Next week' : S.weekOff === -1 ? 'Last week' : 'Week')),
+        rise(h('div', { class: 'range' }, `${fmtR(start)} – ${fmtR(end)}`))), nav));
+    if (!w || !w.days) { loadWeek(); return [head, h('div', { class: 'wrap wide' }, h('div', { class: 'quiet' }, 'Loading…'))]; }
+
+    const onDay = (e, d) => day0(e.st) <= day0(d) && day0(d) <= day0(e.en);
+    const grid = h('div', { class: 'wk' }, w.days.map(({ d, sched }) => {
+      const isToday = same(d, now);
+      const allDay = w.events.filter(e => e.allDay && onDay(e, d));
+      const taken = new Set(sched.map(x => x.start.getTime()));
+      const timed = w.events.filter(e => !e.allDay && same(e.st, d) && !taken.has(e.st.getTime()));
+      const items = [...sched.map(s => ({ t: s.start, name: s.name, ev: false })), ...timed.map(e => ({ t: e.st, name: e.title, ev: true }))].sort((a, b) => a.t - b.t);
+      return rise(h('div', { class: 'dcol glass' + (isToday ? ' today' : '') },
+        h('div', { class: 'dh' }, h('span', { class: 'dn' }, d.getDate()), h('span', { class: 'dw' }, d.toLocaleDateString([], { weekday: 'short' }))),
+        allDay.map(e => h('span', { class: 'tag', title: e.title + (e.desc ? '\n' + e.desc : '') }, e.title)),
+        items.length ? items.map(it => h('div', { class: 'slot' + (it.ev ? ' ev' : ''), title: it.name }, h('span', { class: 'tm' }, tShort(it.t)), h('span', { class: 'nm' }, it.name)))
+          : h('div', { class: 'none' }, allDay.length ? '' : 'No classes')));
+    }));
+
+    const upcoming = w.events.filter(e => e.en >= day0(now)).slice(0, 14);
+    const list = h('div', { class: 'wrap wide', style: 'padding-bottom:40px' },
+      rise(h('div', { class: 'label' }, h('span', null, 'Coming up'), h('span', null, 'events & days off'))),
+      rise(h('div', { class: 'card glass' }, upcoming.length ? upcoming.map(e => rise(h('div', { class: 'row' },
+        h('div', { class: 'bub datebub' }, String(e.st.getDate()), h('small', null, e.st.toLocaleDateString([], { month: 'short' }))),
+        h('div', { class: 'main' }, h('div', { class: 't', title: e.title }, e.title),
+          h('div', { class: 'sub' }, [e.allDay ? (same(e.st, e.en) ? 'All day' : `Through ${fmtR(e.en)}`) : tShort(e.st), e.where, e.desc].filter(Boolean).join(' · '))),
+        h('div', { class: 'end' }, dayName(e.st).replace(/,.*$/, ''))))) : h('div', { class: 'quiet' }, 'Nothing on the calendar.'))));
+
+    return [head, h('div', { class: 'wrap wide' }, grid), list];
   }
 
   function render() {
@@ -554,8 +735,8 @@
     }
     if (!S.data) { mount(main, h('section', { class: 'hero wrap' }, rise(h('h1', null, h('span', null, '…'))))); return; }
     const r = route();
-    mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : todayView());
-    mount(footEl, `Updated ${tShort(S.data.at)} · 1 2 3 to switch · R to refresh`);
+    mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : todayView());
+    mount(footEl, `Updated ${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`);
   }
 
   window.addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -563,7 +744,8 @@
     if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target.tagName)) return;
     if (e.key === '1') location.hash = '#/';
     if (e.key === '2') location.hash = '#/work';
-    if (e.key === '3') location.hash = '#/grades';
+    if (e.key === '3') location.hash = '#/week';
+    if (e.key === '4') location.hash = '#/grades';
     if (e.key === 'r') doRefresh();
   });
   document.addEventListener('visibilitychange', () => {
