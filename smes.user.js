@@ -748,8 +748,8 @@
   }
 
   // ---------- letter grades ----------
-  // Standard US scale (A 93+, A- 90+, B+ 87+ ...). The portal doesn't publish the school's cutoffs.
-  const SCALE = [['A', 93], ['A-', 90], ['B+', 87], ['B', 83], ['B-', 80], ['C+', 77], ['C', 73], ['C-', 70], ['D+', 67], ['D', 63], ['D-', 60], ['F', 0]];
+  // St. Margaret's grade translation table (from the report card)
+  const SCALE = [['A', 92.46], ['A-', 89.46], ['B+', 86.46], ['B', 82.46], ['B-', 79.46], ['C+', 76.46], ['C', 72.46], ['C-', 69.46], ['D+', 66.46], ['D', 62.46], ['D-', 59.46], ['F', 0]];
   const gap = x => (x < 1 ? x.toFixed(2) : x.toFixed(1));
   const letterInfo = g => {
     const i = SCALE.findIndex(([, min]) => g >= min);
