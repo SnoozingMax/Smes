@@ -281,7 +281,7 @@
   .pills .pill{height:32px;font-size:12.5px}
   .calc-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
   .calc-row label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--soft)}
-  .calc-row input{width:130px;height:38px;border-radius:12px;border:1px solid var(--glass-b);background:var(--glass);color:var(--ink);font:inherit;font-size:15px;padding:0 12px;outline:none}
+  .calc-row input{width:120px;height:38px;border-radius:12px;border:1px solid var(--glass-b);background:var(--glass);color:var(--ink);font:inherit;font-size:15px;padding:0 12px;outline:none}
   .calc-row input:focus{border-color:var(--ink)}
   .need{margin-top:14px;font-size:15px;color:var(--mid)}
   .need b{color:var(--ink)}
@@ -950,6 +950,7 @@
       else { S.calcOpen.add(c.id); box.classList.add('open'); }
     } }, icon('grades', 16), 'What if', h('span', { class: 'calc-chev' }, icon('chev', 15)));
     const fmt = x => (Math.round(x * 2) / 2).toString();
+    let showRes = () => {};
     const paint = () => {
       const cur = calcGrade(perf, null, 0, 0);
       const withScore = calcGrade(perf, st.cat, st.score, st.max);
@@ -964,6 +965,11 @@
         need = h('span', null, `To stay at ${st.target}%+, you need `, h('b', null, `${fmt(x)}/${fmt(st.max)}`), ` (${Math.round(x / st.max * 100)}%).`);
       }
       const delta = withScore - cur;
+      showRes = () => {
+        const g = calcGrade(perf, st.cat, st.score, st.max), dd = g - cur;
+        box.querySelector('.res').textContent = `${fmt(st.score)}/${fmt(st.max)} → ${g.toFixed(2)}% class grade`;
+        const dl = box.querySelector('.delta'); dl.textContent = `${dd >= 0 ? '+' : ''}${dd.toFixed(2)}`; dl.className = 'delta ' + (dd >= 0 ? 'up' : 'down');
+      };
       mount(inner,
         h('div', { class: 'pills' }, cats.map(([id, x]) => h('button', {
           class: 'pill glass' + (String(id) === String(st.cat) ? ' on' : ''),
@@ -971,16 +977,22 @@
         }, x.name + (perf.method === 3 ? ` · ${x.w}%` : '')))),
         h('div', { class: 'calc-row' },
           h('label', null, 'Out of', h('input', { type: 'number', min: '1', step: '0.5', inputmode: 'decimal', value: fmt(st.max), onchange: e => { const v = parseFloat(e.target.value); if (v > 0) { st.max = v; st.score = Math.min(st.score, v); } paint(); } })),
-          h('label', null, 'Class grade goal %', h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(st.target), onchange: e => { const v = parseFloat(e.target.value); if (v >= 0) st.target = v; paint(); } }))),
+          h('label', null, 'Class grade goal %', h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(st.target), onchange: e => { const v = parseFloat(e.target.value); if (v >= 0) st.target = v; paint(); } })),
+          h('label', null, 'You got', h('input', { class: 'got', type: 'number', min: '0', step: '0.5', inputmode: 'decimal', value: fmt(st.score), oninput: e => {
+            const v = parseFloat(e.target.value);
+            if (isNaN(v) || v < 0) return;
+            st.score = Math.min(v, st.max * 2);
+            box.querySelector('input[type=range]').value = String(Math.min(st.score, st.max));
+            showRes();
+          } }))),
         h('div', { class: 'need' }, need),
         h('div', { class: 'slide' },
-          h('input', { type: 'range', min: '0', max: String(st.max), step: '0.5', value: String(st.score), oninput: e => {
+          h('input', { type: 'range', min: '0', max: String(st.max), step: '0.5', value: String(Math.min(st.score, st.max)), oninput: e => {
             st.score = parseFloat(e.target.value);
-            const g = calcGrade(perf, st.cat, st.score, st.max), dd = g - cur;
-            box.querySelector('.res').textContent = `${fmt(st.score)}/${fmt(st.max)} → ${g.toFixed(2)}%`;
-            const dl = box.querySelector('.delta'); dl.textContent = `${dd >= 0 ? '+' : ''}${dd.toFixed(2)}`; dl.className = 'delta ' + (dd >= 0 ? 'up' : 'down');
+            box.querySelector('input.got').value = fmt(st.score);
+            showRes();
           } }),
-          h('div', { class: 'res-row' }, h('span', { class: 'res' }, `${fmt(st.score)}/${fmt(st.max)} → ${withScore.toFixed(2)}%`), h('span', { class: 'delta ' + (delta >= 0 ? 'up' : 'down') }, `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`))));
+          h('div', { class: 'res-row' }, h('span', { class: 'res' }, `${fmt(st.score)}/${fmt(st.max)} → ${withScore.toFixed(2)}% class grade`), h('span', { class: 'delta ' + (delta >= 0 ? 'up' : 'down') }, `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`))));
     };
     paint();
     mount(box, toggle, h('div', { class: 'calc-body' }, h('div', null, inner)));
