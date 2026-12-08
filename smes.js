@@ -116,6 +116,8 @@
   .ibtn:hover{color:var(--ink);background:var(--glass-hi);transform:translateY(-2px) scale(1.05)}
   .ibtn:active{transform:scale(.92)}
   .ibtn.spin svg{animation:spin .8s var(--ease)}
+  .ibtn.spinning svg{animation:spin .9s linear infinite}
+  .ibtn.spinning{color:var(--ink)}
   @keyframes spin{to{transform:rotate(360deg)}}
   .ibtn.flip svg{animation:flip .5s var(--ease)}
   @keyframes flip{from{transform:rotate(-90deg) scale(.4);opacity:0}}
@@ -198,7 +200,7 @@
   /* status toggle */
   .bub.tog{cursor:pointer;position:relative}
   .bub.tog:active{transform:scale(.86)!important}
-  .bub.st-prog{color:#f5b942;border-color:rgba(245,185,66,.35);background:rgba(245,185,66,.12)}
+  .bub.st-prog{color:#f5b942;border-color:rgba(245,185,66,.6);background:rgba(245,185,66,.24)}
   .bub.st-done{background:rgba(61,220,151,.16);color:#3ddc97;border-color:rgba(61,220,151,.45)}
   .bub.st-done svg{stroke-width:2.4}
   .bub.pop{animation:pop .45s var(--ease)}
@@ -340,7 +342,7 @@
   const blockOf = n => ((/\(([^)]*)\)\s*$/.exec(n || '') || [])[1] || '');
   const text = s => (new DOMParser().parseFromString(s || '', 'text/html').body.textContent || '').trim();
   const api = async p => {
-    const r = await fetch(p, { credentials: 'include', headers: { Accept: 'application/json' } });
+    const r = await fetch(p, { credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' } });
     if (r.status === 401 || r.status === 403 || r.redirected) throw Object.assign(new Error('signed out'), { signedOut: true });
     if (!r.ok) throw new Error(`${r.status}`);
     const ct = r.headers.get('content-type') || '';
@@ -700,7 +702,16 @@
     themeBtn.classList.remove('flip'); void themeBtn.offsetWidth; themeBtn.classList.add('flip');
   });
   const refreshBtn = h('button', { class: 'ibtn glass', title: 'Refresh (R)' }, icon('refresh', 18));
-  const doRefresh = () => { refreshBtn.classList.remove('spin'); void refreshBtn.offsetWidth; refreshBtn.classList.add('spin'); S.detail.clear(); load(); };
+  const doRefresh = async () => {
+    if (S.loading) return;
+    refreshBtn.classList.add('spinning');
+    mount(footEl, 'Updating…');
+    S.detail.clear();
+    await load();
+    refreshBtn.classList.remove('spinning');
+    alertBar(S.staleErr ? 'Couldn’t refresh. Check you’re signed in.' : `Up to date · ${tShort(new Date())}`);
+    S.staleErr = false;
+  };
   refreshBtn.addEventListener('click', doRefresh);
   const portalBtn = h('a', { class: 'ibtn glass portal', href: '/app/student', title: 'Open the real portal' }, icon('out', 18));
 
@@ -746,7 +757,7 @@
     const done = st === 1 || st === 4;
     bub.classList.toggle('st-done', done);
     bub.classList.toggle('st-prog', st === 0);
-    mount(bub, icon(done ? 'check' : st === 0 ? 'ydot' : typeIcon(a.assignment_type), done ? 18 : 16));
+    mount(bub, icon(done ? 'check' : typeIcon(a.assignment_type), done ? 18 : 16));
     bub.title = st === 4 ? 'Graded' : done ? 'Done (tap to reset)' : st === 0 ? 'In progress (tap for done)' : 'To do (tap for in progress)';
     row.classList.toggle('done', done);
     if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
