@@ -184,8 +184,15 @@
   .ring svg{transform:rotate(-90deg)}
   .ring .trk{stroke:var(--line)}
   .ring .arc{stroke:var(--ink);transition:stroke-dashoffset 1.2s var(--ease)}
+  .ring.band-A .arc{stroke:#3ddc97}.ring.band-B .arc{stroke:#f5b942}.ring.band-C .arc{stroke:#ff9a3c}.ring.band-D .arc,.ring.band-F .arc{stroke:var(--red)}
+  .ring.band-A b{color:#3ddc97}.ring.band-B b{color:#f5b942}.ring.band-C b{color:#ff9a3c}.ring.band-D b,.ring.band-F b{color:var(--red)}
   .ring.na .arc{display:none}
-  .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--soft);font-weight:600}
+  .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--soft);font-weight:700;letter-spacing:-.02em}
+  .ring.na b{font-size:11px;font-weight:600}
+  .sub .nx{color:var(--mid)}
+  .numwrap{text-align:right}
+  .dl{font-size:11.5px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+  .dl.up{color:#3ddc97}.dl.down{color:var(--red)}
   .grade .t{font-size:16px}
   .num{font-size:30px;font-weight:620;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
   .num small{font-size:14px;color:var(--soft);font-weight:400;margin-left:1px}
@@ -512,6 +519,18 @@
       }));
 
       await Promise.all(cls.filter(c => c.grade != null).map(c => loadPerf(c, uid).then(p => { c.perf = p; }).catch(() => {})));
+      try {
+        const hk = 'smes:gh:' + uid, hist = JSON.parse(localStorage.getItem(hk) || '{}'), nowMs = Date.now();
+        for (const c of cls) {
+          if (c.grade == null) continue;
+          const hcur = hist[c.id];
+          if (!hcur) hist[c.id] = { g: c.grade };
+          else if (Math.abs(hcur.g - c.grade) > 0.004) hist[c.id] = { g: c.grade, prev: hcur.g, at: nowMs };
+          const hh = hist[c.id];
+          if (hh.prev != null && nowMs - hh.at < 14 * 864e5) { c.delta = +(c.grade - hh.prev).toFixed(2); c.deltaAt = hh.at; }
+        }
+        localStorage.setItem(hk, JSON.stringify(hist));
+      } catch {}
 
       const asg = asgRaw.map(a => ({
         assignment_status: a.assignment_status, assignment_index_id: a.assignment_index_id, assignment_id: a.assignment_id,
@@ -692,6 +711,20 @@
     S.week.events = events;
     if (route() === 'week') render();
   }
+
+  // ---------- letter grades ----------
+  // Standard US scale (A 93+, A- 90+, B+ 87+ ...). The portal doesn't publish the school's cutoffs.
+  const SCALE = [['A', 93], ['A-', 90], ['B+', 87], ['B', 83], ['B-', 80], ['C+', 77], ['C', 73], ['C-', 70], ['D+', 67], ['D', 63], ['D-', 60], ['F', 0]];
+  const gap = x => (x < 1 ? x.toFixed(2) : x.toFixed(1));
+  const letterInfo = g => {
+    const i = SCALE.findIndex(([, min]) => g >= min);
+    const [letter, lo] = SCALE[i];
+    const up = i > 0 ? SCALE[i - 1] : null;               // next letter up
+    const hi = up ? up[1] : 100;
+    const fill = Math.max(0.04, Math.min(1, (g - lo) / (hi - lo)));
+    const band = letter[0];
+    return { letter, lo, up, fill, band, toNext: up ? up[1] - g : null, cushion: g - lo };
+  };
 
   // ---------- views ----------
   const route = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'today');
@@ -964,11 +997,13 @@
       const ring = h('div', { class: 'ring' + (has ? '' : ' na') });
       const svg = document.createElementNS(SVGNS, 'svg');
       svg.setAttribute('viewBox', '0 0 52 52'); svg.setAttribute('width', 52); svg.setAttribute('height', 52);
-      const off0 = has && S.noAnim ? C * (1 - Math.min(100, c.grade) / 100) : C;
+      const L = has ? letterInfo(c.grade) : null;
+      if (L) ring.classList.add('band-' + L.band);
+      const off0 = has && S.noAnim ? C * (1 - L.fill) : C;
       svg.innerHTML = `<circle class="trk" cx="26" cy="26" r="22" fill="none" stroke-width="4"/><circle class="arc" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off0}"/>`;
       ring.appendChild(svg);
-      if (!has) ring.appendChild(h('b', null, '–'));
-      if (has) after.push(() => { svg.querySelector('.arc').style.strokeDashoffset = C * (1 - Math.min(100, c.grade) / 100); });
+      ring.appendChild(h('b', null, has ? L.letter : '–'));
+      if (has) after.push(() => { svg.querySelector('.arc').style.strokeDashoffset = C * (1 - L.fill); });
 
       const num = has ? h('div', { class: 'num' }, S.noAnim ? c.grade.toFixed(1) : '0.0', h('small', null, '%')) : h('div', { class: 'num na' }, 'not posted');
       if (has && !S.noAnim) after.push(() => countUp(num, c.grade));
@@ -983,8 +1018,12 @@
         } : null
       },
         ring,
-        h('div', { class: 'main' }, h('div', { class: 't' }, c.name, nNew ? h('span', { class: 'newtag' }, `${nNew} new`) : null), h('div', { class: 'sub' }, c.teacher || '')),
-        num,
+        h('div', { class: 'main' }, h('div', { class: 't' }, c.name, nNew ? h('span', { class: 'newtag' }, `${nNew} new`) : null),
+          h('div', { class: 'sub' }, has
+            ? [L.up ? h('span', { class: 'nx' }, `${gap(L.toNext)}% to ${L.up[0]}`) : h('span', { class: 'nx' }, 'Top grade'),
+               L.letter !== 'F' ? ` · ${gap(L.cushion)}% above ${L.letter}` : '']
+            : (c.teacher || ''))),
+        h('div', { class: 'numwrap' }, num, c.delta ? h('div', { class: 'dl ' + (c.delta > 0 ? 'up' : 'down'), title: 'Since ' + dayName(new Date(c.deltaAt)) }, (c.delta > 0 ? '▲ ' : '▼ ') + Math.abs(c.delta).toFixed(2)) : null),
         has ? h('span', { class: 'chev' }, icon('chev', 16)) : null));
 
       const inner = h('div', { class: 'inner' }, c.perf ? [whatIf(c), detailContent(c.perf.rows)] : detailContent(S.detail.get(c.id)));
