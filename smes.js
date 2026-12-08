@@ -463,7 +463,7 @@
   // ---------- assignment sheet ----------
   const richText = html => {
     const d = new DOMParser().parseFromString((html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<li[^>]*>/gi, '• '), 'text/html');
-    return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    return (d.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n\s*\n(?=•)/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   };
   let sheetEl = null;
   const closeSheet = () => { if (!sheetEl) return; const el = sheetEl; sheetEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 260); };
