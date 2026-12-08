@@ -728,9 +728,11 @@
         .filter(e => { const k = e.title + '|' + (e.st && e.st.getTime()); if (!e.st || seen.has(k)) return false; seen.add(k); return true; })
         .sort((a, b) => a.st - b.st);
     })().catch(() => []);
-    const [scheds, events] = await Promise.all([Promise.all(days.map(d => loadDay(d).catch(() => []))), evP]);
+    let failed = 0;
+    const [scheds, events] = await Promise.all([Promise.all(days.map(d => loadDay(d).catch(() => { failed++; return null; }))), evP]);
     if (!S.week || S.week.key !== key) return;
-    S.week.days = days.map((d, i) => ({ d, sched: scheds[i] }));
+    S.week.days = days.map((d, i) => ({ d, sched: scheds[i] || [], err: scheds[i] === null }));
+    S.week.err = failed === days.length;
     S.week.events = events;
     if (route() === 'week') render();
   }
@@ -1093,6 +1095,10 @@
       h('div', null, rise(h('h1', null, S.weekOff === 0 ? 'This week' : S.weekOff === 1 ? 'Next week' : S.weekOff === -1 ? 'Last week' : 'Week')),
         rise(h('div', { class: 'range' }, `${fmtR(start)} – ${fmtR(end)}`))), nav));
     if (!w || !w.days) { loadWeek(); return [head, h('div', { class: 'wrap wide' }, h('div', { class: 'quiet' }, 'Loading…'))]; }
+    if (w.err) return [head, h('div', { class: 'wrap wide' }, h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Couldn’t load this week’s schedule. You might be signed out.'),
+      h('div', { style: 'display:flex;gap:8px;justify-content:center;padding:0 0 22px' },
+        h('button', { class: 'chip glass', onclick: () => { S.week = null; render(); } }, icon('refresh', 16), 'Try again'),
+        h('a', { class: 'chip glass', href: '/app/student' }, icon('out', 16), 'Sign in'))))];
 
     const onDay = (e, d) => day0(e.st) <= day0(d) && day0(d) <= day0(e.en);
     const grid = h('div', { class: 'wk' }, w.days.map(({ d, sched }) => {
@@ -1105,7 +1111,7 @@
         h('div', { class: 'dh' }, h('span', { class: 'dn' }, d.getDate()), h('span', { class: 'dw' }, d.toLocaleDateString([], { weekday: 'short' }))),
         allDay.map(e => h('span', { class: 'tag', title: e.title + (e.desc ? '\n' + e.desc : '') }, e.title)),
         items.length ? items.map(it => h('div', { class: 'slot' + (it.ev ? ' ev' : ''), title: it.name }, h('span', { class: 'tm' }, tShort(it.t)), h('span', { class: 'nm' }, it.name)))
-          : h('div', { class: 'none' }, allDay.length ? '' : 'No classes')));
+          : h('div', { class: 'none' }, allDay.length ? '' : (w.days.find(x => x.d === d) || {}).err ? 'Couldn’t load' : 'No classes')));
     }));
 
     const upcoming = w.events.filter(e => e.en >= day0(now)).slice(0, 14);
