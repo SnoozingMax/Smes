@@ -53,6 +53,7 @@
     half: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     doc: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5M10 13h5M10 16.5h5"/>',
+    desk: '<path d="M3.5 9.5h17M5.5 9.5v10M18.5 9.5v10"/><rect x="8" y="4" width="8" height="5.5" rx="1.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
   };
@@ -103,18 +104,18 @@
 
   /* nav */
   .top{position:sticky;top:0;z-index:10;padding:16px 0;background:var(--topbg);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
-  .top .wrap{display:flex;align-items:center;gap:10px}
-  .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px}
+  .top .wrap{display:flex;align-items:center;gap:8px}
+  .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px;white-space:nowrap}
   .mark .but{color:var(--soft);font-weight:600;margin-left:-3px}
   .mark i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px var(--red);display:block}
   .tabs{position:relative;display:flex;gap:2px;padding:4px;border-radius:999px;box-shadow:var(--shadow)}
   .ind{position:absolute;top:4px;left:0;height:calc(100% - 8px);border-radius:999px;background:var(--glass-hi);border:1px solid var(--glass-b);
     transition:transform .45s var(--ease),width .45s var(--ease);pointer-events:none}
-  .tab{position:relative;z-index:1;display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border-radius:999px;color:var(--mid);font-size:14px;transition:color .25s}
+  .tab{position:relative;z-index:1;display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:999px;color:var(--mid);font-size:14px;transition:color .25s}
   .tab:hover,.tab.on{color:var(--ink)}
   .tab svg{transition:transform .35s var(--ease)}
   .tab:hover svg{transform:scale(1.12) rotate(-6deg)}
-  .ibtn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--mid);box-shadow:var(--shadow);
+  .ibtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--mid);box-shadow:var(--shadow);
     transition:transform .3s var(--ease),color .2s,background .2s}
   .ibtn:hover{color:var(--ink);background:var(--glass-hi);transform:translateY(-2px) scale(1.05)}
   .ibtn:active{transform:scale(.92)}
@@ -766,12 +767,13 @@
   };
   refreshBtn.addEventListener('click', doRefresh);
   const portalBtn = h('a', { class: 'ibtn glass portal', href: '/app/student', title: 'Open the real portal' }, icon('out', 18));
+  const deskBtn = h('a', { class: 'ibtn glass desk', href: 'https://snoozingmax.github.io/Study-Desk/', title: 'Study Desk' }, icon('desk', 18));
 
   const main = h('main');
   const footEl = h('div', { class: 'foot wrap' });
   body.appendChild(h('div', { class: 'bgfx' }));
   body.appendChild(h('header', { class: 'top' }, h('div', { class: 'wrap' },
-    h('a', { class: 'mark', href: '#/' }, h('i'), 'smes', h('span', { class: 'but' }, 'but better')), tabs, themeBtn, refreshBtn, portalBtn)));
+    h('a', { class: 'mark', href: '#/' }, h('i'), 'smes', h('span', { class: 'but' }, 'but better')), tabs, deskBtn, themeBtn, refreshBtn, portalBtn)));
   body.appendChild(main);
   body.appendChild(footEl);
 
