@@ -55,6 +55,7 @@
     chev: '<path d="M9 6l6 6-6 6"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     week: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    ydot: '<circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     half: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -207,7 +208,8 @@
   .bub.tog{cursor:pointer;position:relative}
   .bub.tog:active{transform:scale(.86)!important}
   .bub.st-prog{color:#f5b942;border-color:rgba(245,185,66,.35);background:rgba(245,185,66,.12)}
-  .bub.st-done{background:var(--solid);color:var(--on-solid);border-color:transparent}
+  .bub.st-done{background:rgba(61,220,151,.16);color:#3ddc97;border-color:rgba(61,220,151,.45)}
+  .bub.st-done svg{stroke-width:2.4}
   .bub.pop{animation:pop .45s var(--ease)}
   @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
   .bub.shake{animation:shake .4s}
@@ -232,6 +234,7 @@
   .seg button{height:36px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--mid);display:flex;align-items:center;gap:6px;transition:background .25s,color .25s}
   .seg button.on{background:var(--solid);color:var(--on-solid)}
   .seg button.on.prog{background:#f5b942;color:#1a1305}
+  .seg button.on.fin{background:#3ddc97;color:#06170f}
   .sh-sec{margin-top:22px}
   .sh-sec .label{margin-left:2px}
   .desc{white-space:pre-wrap;color:var(--ink);font-size:15px;line-height:1.55;border-radius:20px;padding:14px 16px}
@@ -614,9 +617,9 @@
     // status
     if (S.data.asg.includes(a) && a.assignment_status !== 4) {
       const seg = h('div', { class: 'seg glass' });
-      const opts = [[-1, 'To do', 'dot'], [0, 'In progress', 'half'], [1, 'Done', 'check']];
+      const opts = [[-1, 'To do', 'dot'], [0, 'In progress', 'ydot'], [1, 'Done', 'check']];
       const paint = () => mount(seg, opts.map(([st, label, ic]) => h('button', {
-        class: ((a.assignment_status === st || (st === -1 && a.assignment_status === 2)) ? 'on' : '') + (st === 0 ? ' prog' : ''),
+        class: ((a.assignment_status === st || (st === -1 && a.assignment_status === 2)) ? 'on' : '') + (st === 0 ? ' prog' : st === 1 ? ' fin' : ''),
         onclick: async () => { const ok = await setStatus(a, st, bub, row); paint(); if (!ok) seg.classList.add('shake'); }
       }, icon(ic, 15), label)));
       paint();
@@ -752,7 +755,7 @@
     const done = st === 1 || st === 4;
     bub.classList.toggle('st-done', done);
     bub.classList.toggle('st-prog', st === 0);
-    mount(bub, icon(done ? 'check' : st === 0 ? 'half' : typeIcon(a.assignment_type), 16));
+    mount(bub, icon(done ? 'check' : st === 0 ? 'ydot' : typeIcon(a.assignment_type), done ? 18 : 16));
     bub.title = st === 4 ? 'Graded' : done ? 'Done (tap to reset)' : st === 0 ? 'In progress (tap for done)' : 'To do (tap for in progress)';
     row.classList.toggle('done', done);
     if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
