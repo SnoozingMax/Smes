@@ -290,7 +290,7 @@
   .pills .pill{height:32px;font-size:12.5px}
   .calc-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
   .calc-row label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--soft)}
-  .calc-row input{width:110px;height:38px;border-radius:12px;border:1px solid var(--glass-b);background:var(--glass);color:var(--ink);font:inherit;font-size:15px;padding:0 12px;outline:none}
+  .calc-row input{width:130px;height:38px;border-radius:12px;border:1px solid var(--glass-b);background:var(--glass);color:var(--ink);font:inherit;font-size:15px;padding:0 12px;outline:none}
   .calc-row input:focus{border-color:var(--ink)}
   .need{margin-top:14px;font-size:15px;color:var(--mid)}
   .need b{color:var(--ink)}
@@ -980,7 +980,7 @@
         }, x.name + (perf.method === 3 ? ` · ${x.w}%` : '')))),
         h('div', { class: 'calc-row' },
           h('label', null, 'Out of', h('input', { type: 'number', min: '1', step: '0.5', inputmode: 'decimal', value: fmt(st.max), onchange: e => { const v = parseFloat(e.target.value); if (v > 0) { st.max = v; st.score = Math.min(st.score, v); } paint(); } })),
-          h('label', null, 'Target %', h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(st.target), onchange: e => { const v = parseFloat(e.target.value); if (v >= 0) st.target = v; paint(); } }))),
+          h('label', null, 'Class grade goal %', h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(st.target), onchange: e => { const v = parseFloat(e.target.value); if (v >= 0) st.target = v; paint(); } }))),
         h('div', { class: 'need' }, need),
         h('div', { class: 'slide' },
           h('input', { type: 'range', min: '0', max: String(st.max), step: '0.5', value: String(st.score), oninput: e => {
