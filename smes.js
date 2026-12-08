@@ -20,6 +20,8 @@
       else if (k === 'style') e.style.cssText = v;
       else e.setAttribute(k, v);
     }
+    // anything that leaves the site (real portal, files, links) opens in a new tab
+    if (tag === 'a' && !e.hasAttribute('target') && /^(\/app\/|\/lms-|\/ftpimages\/|https?:)/.test(e.getAttribute('href') || '')) { e.target = '_blank'; e.rel = 'noopener'; }
     for (const k of kids.flat(Infinity)) {
       if (k == null || k === false) continue;
       e.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k);
