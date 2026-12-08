@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "smes",
+  "name": "smes but better",
   "version": "3.0.0",
   "description": "A clean standalone site for your SMES schedule, work, and grades. Type my.smes.org/max.",
-  "action": { "default_title": "Open smes" },
+  "action": { "default_title": "Open smes but better" },
   "background": { "service_worker": "background.js" },
   "permissions": ["declarativeNetRequest"],
   "host_permissions": ["*://my.smes.org/*"],

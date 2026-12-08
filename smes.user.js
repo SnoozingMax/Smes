@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         smes
+// @name         smes but better
 // @description  Clean standalone site for your SMES schedule, work, and grades
 // @match        https://smes.myschoolapp.com/max*
 // @run-at       document-start
@@ -76,7 +76,7 @@
   head.appendChild(h('meta', { charset: 'utf-8' }));
   head.appendChild(h('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1' }));
   head.appendChild(h('meta', { name: 'color-scheme', content: 'dark light' }));
-  head.appendChild(h('title', null, 'smes'));
+  head.appendChild(h('title', null, 'smes but better'));
   head.appendChild(h('link', { rel: 'icon', href: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#ff5a3c"/></svg>') }));
 
   const CSS = `
@@ -112,6 +112,7 @@
   .top{position:sticky;top:0;z-index:10;padding:16px 0;background:var(--topbg);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
   .top .wrap{display:flex;align-items:center;gap:10px}
   .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px}
+  .mark .but{color:var(--soft);font-weight:600;margin-left:-3px}
   .mark i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px var(--red);display:block}
   .tabs{position:relative;display:flex;gap:2px;padding:4px;border-radius:999px;box-shadow:var(--shadow)}
   .ind{position:absolute;top:4px;left:0;height:calc(100% - 8px);border-radius:999px;background:var(--glass-hi);border:1px solid var(--glass-b);
@@ -206,6 +207,8 @@
   .pct{width:48px;text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
 
   .foot{color:var(--soft);font-size:12px;padding-bottom:40px;text-align:center}
+  .foot .copy{margin-top:6px;opacity:.7;font-size:11px}
+  .foot .copy a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   /* status toggle */
   .bub.tog{cursor:pointer;position:relative}
   .bub.tog:active{transform:scale(.86)!important}
@@ -322,7 +325,7 @@
   .stat .k{color:var(--soft);font-size:13px;margin-top:2px}
   .sec{margin-top:28px}
   @media(max-width:900px){.wk{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(210px,72%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:20px}.dcol{scroll-snap-align:start}}
-  @media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
+  @media(max-width:700px){.mark .but{display:none}.cols{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:46px}.tab span{display:none}.tab{padding:0 12px}.ibtn.portal{display:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   `;
   head.appendChild(h('style', null, CSS));
@@ -737,7 +740,7 @@
   const footEl = h('div', { class: 'foot wrap' });
   body.appendChild(h('div', { class: 'bgfx' }));
   body.appendChild(h('header', { class: 'top' }, h('div', { class: 'wrap' },
-    h('a', { class: 'mark', href: '#/' }, h('i'), 'smes'), tabs, themeBtn, refreshBtn, portalBtn)));
+    h('a', { class: 'mark', href: '#/' }, h('i'), 'smes', h('span', { class: 'but' }, 'but better')), tabs, themeBtn, refreshBtn, portalBtn)));
   body.appendChild(main);
   body.appendChild(footEl);
 
@@ -1068,7 +1071,7 @@
     if (!S.data) { mount(main, h('section', { class: 'hero wrap' }, rise(h('h1', null, h('span', null, '…'))))); return; }
     const r = route();
     mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : todayView());
-    mount(footEl, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`);
+    mount(footEl, h('div', null, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`), h('div', { class: 'copy' }, `© ${new Date().getFullYear()} Max · `, h('a', { href: 'https://github.com/SnoozingMax/Smes', target: '_blank', rel: 'noopener' }, 'SnoozingMax')));
   }
 
   window.addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
