@@ -20,13 +20,13 @@
       else if (k === 'style') e.style.cssText = v;
       else e.setAttribute(k, v);
     }
-    for (const k of kids.flat()) {
+    for (const k of kids.flat(Infinity)) {
       if (k == null || k === false) continue;
       e.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k);
     }
     return e;
   };
-  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat().forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
+  const mount = (parent, ...kids) => { while (parent.firstChild) parent.removeChild(parent.firstChild); kids.flat(Infinity).forEach(k => { if (k == null || k === false) return; parent.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k); }); };
 
   // ---------- icons (24px, stroked) ----------
   const ICONS = {
@@ -487,7 +487,9 @@
       await Promise.all(cls.filter(c => c.grade != null).map(c => loadPerf(c, uid).then(p => { c.perf = p; }).catch(() => {})));
 
       const asg = asgRaw.map(a => ({
-        ...a, _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
+        assignment_status: a.assignment_status, assignment_index_id: a.assignment_index_id, assignment_id: a.assignment_id,
+        assignment_type: a.assignment_type, major: a.major, missing_ind: a.missing_ind, section_id: a.section_id,
+        _due: parseBB(a.date_due), _title: text(a.short_description) || a.assignment_type,
         _class: nameOf.get(a.section_id) || clean(a.groupname)
       }));
       asg.forEach(a => { a._lateOrig = isLate(a); });
