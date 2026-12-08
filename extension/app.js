@@ -253,7 +253,7 @@
   .sh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
   /* new grades + calc + bulk */
   .newtag{display:inline-block;margin-left:8px;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--red);color:#fff;vertical-align:2px;animation:pop .5s var(--ease)}
-  .row.isnew .t::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:8px;vertical-align:2px}
+  .row.isnew .t::after{content:"NEW";display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--red);color:#fff;margin-left:8px;vertical-align:2px}
   .bub.score{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
   .bub.score.hi{color:#3ddc97;border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.1)}
   .bub.score.mid{color:#f5b942;border-color:rgba(245,185,66,.3);background:rgba(245,185,66,.1)}
@@ -563,8 +563,16 @@
       let seen = getSeen(uid);
       if (!seen) { seen = new Set(graded.map(r => r.AssignmentIndexId)); setSeen(uid, seen); }
       const fresh = graded.filter(r => !seen.has(r.AssignmentIndexId)).sort((a, b) => (parseBB(b.DateDue) || 0) - (parseBB(a.DateDue) || 0));
+      // when each grade first showed up, so anything from the last 24h gets a NEW label
+      let firstSeen = {};
+      try { firstSeen = JSON.parse(localStorage.getItem('smes:gfirst:' + uid) || 'null'); } catch {}
+      const nowMs = Date.now();
+      if (!firstSeen) { firstSeen = {}; for (const r of graded) firstSeen[r.AssignmentIndexId] = 0; }
+      for (const r of graded) if (!(r.AssignmentIndexId in firstSeen)) firstSeen[r.AssignmentIndexId] = nowMs;
+      try { localStorage.setItem('smes:gfirst:' + uid, JSON.stringify(firstSeen)); } catch {}
+      const recent = graded.filter(r => firstSeen[r.AssignmentIndexId] > nowMs - 864e5).map(r => r.AssignmentIndexId);
 
-      S.data = { uid, yl: decodeURIComponent(yl), first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, att: (att || []).sort((a, b) => a.sort_order - b.sort_order), rc: (rc || []).filter(r => !r.OnHold), ann: annText, fresh, at: new Date() };
+      S.data = { uid, yl: decodeURIComponent(yl), first: ctx.UserInfo.NickName || ctx.UserInfo.FirstName || '', cls, asg, sched, schedDay, recent, att: (att || []).sort((a, b) => a.sort_order - b.sort_order), rc: (rc || []).filter(r => !r.OnHold), ann: annText, fresh, at: new Date() };
       S.week = null;
       S.detail.clear();
       writeCache(S.data);
@@ -881,7 +889,7 @@
       rise(h('div', { class: 'label' }, h('span', null, `New grades · ${fresh.length}`), h('button', { class: 'linkbtn', onclick: markSeen }, 'Mark seen', icon('check', 14)))),
       rise(h('div', { class: 'card glass newgrades' }, fresh.slice(0, 8).map(r => {
         const pct = r.AssignmentPercentage != null ? Math.round(r.AssignmentPercentage) : (r.MaxPoints ? Math.round(r.Points / r.MaxPoints * 100) : null);
-        return rise(h('a', { class: 'row', href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: r._class, _due: parseBB(r.DateDue), assignment_status: 4 }); } },
+        return rise(h('a', { class: 'row' + ((d.recent || []).includes(r.AssignmentIndexId) ? ' isnew' : ''), href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: r._class, _due: parseBB(r.DateDue), assignment_status: 4 }); } },
           h('div', { class: 'bub score ' + (pct >= 90 ? 'hi' : pct >= 80 ? 'mid' : 'lo') }, pct != null ? String(pct) : '–'),
           h('div', { class: 'main' }, h('div', { class: 't' }, text(r.AssignmentShortDescription)), h('div', { class: 'sub' }, [r._class, r.AssignmentType].filter(Boolean).join(' · '))),
           h('div', { class: 'end' }, `${r.Points}/${r.MaxPoints}`)));
@@ -931,7 +939,7 @@
     if (det === 'error') return h('div', { class: 'quiet' }, 'Couldn’t load scores.');
     if (!det.length) return h('div', { class: 'quiet' }, 'No graded work yet.');
     return det.map((r, i) => {
-      const isNew = (S.data.fresh || []).some(f => f.AssignmentIndexId === r.AssignmentIndexId);
+      const isNew = (S.data.recent || []).includes(r.AssignmentIndexId);
       const row = h('a', { class: 'row rise' + (isNew ? ' isnew' : ''), style: `--i:${i}`, href: portalLink(r.AssignmentId, r.AssignmentIndexId), onclick: e => { e.preventDefault(); openSheet({ assignment_id: r.AssignmentId, assignment_index_id: r.AssignmentIndexId, _title: text(r.AssignmentShortDescription), assignment_type: r.AssignmentType, _class: '', _due: parseBB(r.DateDue), assignment_status: 4 }); } },
         h('div', { class: 'bub' }, icon(typeIcon(r.AssignmentType || ''), 15)),
         h('div', { class: 'main' }, h('div', { class: 't' }, text(r.AssignmentShortDescription)), h('div', { class: 'sub' }, r.AssignmentType || '')),
@@ -1031,7 +1039,7 @@
 
       const num = has ? h('div', { class: 'num' }, S.noAnim ? c.grade.toFixed(1) : '0.0', h('small', null, '%')) : h('div', { class: 'num na' }, 'not posted');
       if (has && !S.noAnim) after.push(() => countUp(num, c.grade));
-      const nNew = (d.fresh || []).filter(r => r._cid === c.id).length;
+      const nNew = c.perf ? c.perf.rows.filter(r => (d.recent || []).includes(r.AssignmentIndexId)).length : 0;
 
       const card = h('div', { class: 'gcard glass' + (isOpen ? ' open' : '') });
       card.appendChild(h(has ? 'button' : 'div', {
