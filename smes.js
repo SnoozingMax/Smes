@@ -363,6 +363,8 @@
     return r.json();
   };
   const isDone = a => a.assignment_status === 1 || a.assignment_status === 4;
+  // grade entries teachers log for in-class stuff (PE games, participation): nothing to do or turn in
+  const isBookkeeping = a => /^(game|participation|responsibilit(y|ies)|attendance|practice)$/i.test((a.assignment_type || '').trim());
   const isLate = a => !!a.missing_ind; // teacher marked it missing (counts against your grade)
 
   // ---------- state ----------
@@ -781,7 +783,7 @@
     const d = S.data, now = new Date();
     const open = d.asg.filter(a => !isDone(a));
     const late = d.asg.filter(isLate);
-    const upcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && a._due >= day0(now)).sort((a, b) => a._due - b._due);
+    const upcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && !isBookkeeping(a) && a._due >= day0(now)).sort((a, b) => a._due - b._due);
     const tmr = upcoming.filter(a => !isDone(a) && same(a._due, addDays(now, 1))).length;
     const tdy = upcoming.filter(a => !isDone(a) && same(a._due, now)).length;
 
@@ -838,10 +840,10 @@
     const d = S.data, now = new Date();
     const missingMode = subroute() === 'missing';
     const today0 = day0(now);
-    const classes = [...new Set(d.asg.map(a => a._class))].sort();
+    const classes = [...new Set(d.asg.filter(a => !isBookkeeping(a) || isLate(a)).map(a => a._class))].sort();
     const pass = a => S.filter === 'all' || a._class === S.filter;
     const allMissing = d.asg.filter(isLate);
-    const allUpcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && a._due >= today0);
+    const allUpcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && !isBookkeeping(a) && a._due >= today0);
     const late = allMissing.filter(pass).sort((a, b) => b._due - a._due);
     const upcoming = allUpcoming.filter(pass).sort((a, b) => a._due - b._due);
 
