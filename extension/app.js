@@ -350,7 +350,7 @@
     return r.json();
   };
   const isDone = a => a.assignment_status === 1 || a.assignment_status === 4;
-  const isLate = a => !isDone(a) && (a.assignment_status === 2 || a.missing_ind || (a._due && a._due < new Date()));
+  const isLate = a => !!a.missing_ind; // teacher marked it missing (counts against your grade)
 
   // ---------- state ----------
   const S = { data: null, err: null, filter: 'all', showLate: false, open: new Set(), detail: new Map(), week: null, weekOff: 0 };
@@ -738,7 +738,7 @@
   };
 
   function asgRow(a, { showDay = false } = {}) {
-    const cls = 'row' + (isDone(a) ? ' done' : '') + (isLate(a) ? ' late' : '');
+    const cls = 'row' + (isDone(a) && !isLate(a) ? ' done' : '') + (isLate(a) ? ' late' : '');
     const when = a._due ? (showDay ? dayName(a._due) + ' · ' : '') + tShort(a._due) : '';
     const bub = h('div', { class: 'bub tog', role: 'button', title: 'Tap: to do → in progress → done' });
     const row = h('a', { class: cls, href: asgLink(a) }, bub,
@@ -754,7 +754,7 @@
 
   function paintRow(a, bub, row, animate) {
     const st = a.assignment_status;
-    const done = st === 1 || st === 4;
+    const done = st === 1 || (st === 4 && !a.missing_ind);
     bub.classList.toggle('st-done', done);
     bub.classList.toggle('st-prog', st === 0);
     mount(bub, icon(done ? 'check' : typeIcon(a.assignment_type), done ? 18 : 16));
@@ -766,8 +766,8 @@
   function todayView() {
     const d = S.data, now = new Date();
     const open = d.asg.filter(a => !isDone(a));
-    const late = open.filter(isLate);
-    const upcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig).sort((a, b) => a._due - b._due);
+    const late = d.asg.filter(isLate);
+    const upcoming = d.asg.filter(a => (!isDone(a) || a._touched) && !a._lateOrig && a._due >= day0(now)).sort((a, b) => a._due - b._due);
     const tmr = upcoming.filter(a => !isDone(a) && same(a._due, addDays(now, 1))).length;
     const tdy = upcoming.filter(a => !isDone(a) && same(a._due, now)).length;
 
@@ -781,7 +781,7 @@
     const chips = h('div', { class: 'chips' });
     if (tdy) chips.appendChild(rise(h('a', { class: 'chip glass', href: '#/work' }, icon('today', 16), h('span', { class: 'n' }, tdy), 'due today')));
     if (tmr) chips.appendChild(rise(h('a', { class: 'chip glass', href: '#/work' }, icon('work', 16), h('span', { class: 'n' }, tmr), 'due tomorrow')));
-    if (late.length) chips.appendChild(rise(h('a', { class: 'chip glass red', href: '#/work', onclick: () => { S.showLate = true; } }, icon('bolt', 16), h('span', { class: 'n' }, late.length), 'overdue')));
+    if (late.length) chips.appendChild(rise(h('a', { class: 'chip glass red', href: '#/work', onclick: () => { S.showLate = true; } }, icon('bolt', 16), h('span', { class: 'n' }, late.length), 'missing')));
     if (!tdy && !tmr && !late.length) chips.appendChild(rise(h('span', { class: 'chip glass' }, icon('star', 16), 'Nothing due soon')));
 
     const hero = h('section', { class: 'hero wrap' },
@@ -825,8 +825,9 @@
     const classes = [...new Set(d.asg.map(a => a._class))].sort();
     const pass = a => S.filter === 'all' || a._class === S.filter;
     const open = d.asg.filter(a => (!isDone(a) || a._touched) && pass(a));
-    const late = open.filter(a => a._lateOrig).sort((a, b) => b._due - a._due);
-    const upcoming = open.filter(a => !a._lateOrig).sort((a, b) => a._due - b._due);
+    const today0 = day0(now);
+    const late = d.asg.filter(a => isLate(a) && pass(a)).sort((a, b) => b._due - a._due);
+    const upcoming = open.filter(a => !a._lateOrig && a._due >= today0).sort((a, b) => a._due - b._due);
     const groups = new Map();
     for (const a of upcoming) { const k = day0(a._due || now).getTime(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
 
@@ -841,33 +842,9 @@
         rise(h('div', { class: 'card glass' }, items.map(a => asgRow(a))))));
     }
     if (late.length) {
-      const sec = h('div', { class: 'day' }, rise(h('div', { class: 'label', style: 'color:var(--red)' }, h('span', null, 'Overdue'), h('span', null, String(late.length)))));
-      if (S.showLate) sec.appendChild(rise(h('div', { class: 'card glass' }, late.map(a => asgRow(a, { showDay: true })))));
-      const undone = late.filter(a => !isDone(a));
-      const bulk = h('div', { class: 'bulk' });
-      const paintBulk = () => {
-        if (S.bulk && S.bulk.running) return mount(bulk, h('span', { class: 'chip glass' }, icon('refresh', 16), `Marking ${S.bulk.done}/${S.bulk.total}…`));
-        if (S.bulk && S.bulk.confirm) return mount(bulk,
-          h('span', { class: 'confirm' }, `Mark all ${undone.length} overdue as done?`),
-          h('button', { class: 'chip glass', onclick: runBulk }, icon('check', 16), 'Yes, mark done'),
-          h('button', { class: 'chip glass', onclick: () => { S.bulk = null; paintBulk(); } }, 'Cancel'));
-        mount(bulk,
-          h('button', { class: 'chip glass red', onclick: () => { S.showLate = !S.showLate; render(); } }, icon('bolt', 16), S.showLate ? 'Hide overdue' : `Show ${late.length} overdue`),
-          undone.length ? h('button', { class: 'chip glass', onclick: () => { S.bulk = { confirm: true }; paintBulk(); } }, icon('check', 16), 'Mark all done') : null);
-      };
-      const runBulk = async () => {
-        S.bulk = { running: true, done: 0, total: undone.length };
-        paintBulk();
-        let failed = 0;
-        for (const a of undone) { const ok = await setStatus(a, 1); if (!ok) failed++; S.bulk.done++; paintBulk(); }
-        S.bulk = null;
-        writeCache(S.data);
-        S.noAnim = true; render(); S.noAnim = false;
-        if (failed) alertBar(`${failed} couldn’t be updated. Try again.`);
-      };
-      paintBulk();
-      sec.appendChild(rise(h('div', { class: 'more' }, bulk)));
-      list.appendChild(sec);
+      list.appendChild(h('div', { class: 'day' },
+        rise(h('div', { class: 'label', style: 'color:var(--red)' }, h('span', null, 'Missing · marked by your teacher'), h('span', null, String(late.length)))),
+        rise(h('div', { class: 'card glass' }, late.map(a => asgRow(a, { showDay: true }))))));
     }
     return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Work')), filters), list];
   }
