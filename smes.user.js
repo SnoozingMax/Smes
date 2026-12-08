@@ -295,7 +295,7 @@
   .tag.ev{background:rgba(124,92,255,.14);color:#a995ff}
   html[data-theme=light] .tag.ev{color:#6a4cff}
   .slot{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:12px;font-size:13px}
-  .slot .tm{color:var(--soft);font-size:11.5px;width:40px;flex:none;font-variant-numeric:tabular-nums}
+  .slot .tm{color:var(--soft);font-size:11.5px;width:50px;flex:none;font-variant-numeric:tabular-nums}
   .slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .slot.ev .nm{color:#a995ff}
   html[data-theme=light] .slot.ev .nm{color:#6a4cff}
@@ -336,7 +336,7 @@
     let hr = +m[1] % 12; if (/pm/i.test(m[3])) hr += 12;
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hr, +m[2]);
   };
-  const tShort = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)/i, m => m.trim().toLowerCase()[0]);
+  const tShort = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)/i, m => m.trim().toLowerCase());
   const dayName = (d, now = new Date()) => same(d, now) ? 'Today' : same(d, addDays(now, 1)) ? 'Tomorrow' : same(d, addDays(now, -1)) ? 'Yesterday'
     : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
   const yearLabel = d => { const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; return `${y} - ${y + 1}`; };
