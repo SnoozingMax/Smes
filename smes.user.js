@@ -189,6 +189,9 @@
   .gcard{border-radius:24px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;transition:background .25s}
   .grade{display:flex;align-items:center;gap:16px;padding:16px 18px;width:100%;text-align:left}
   button.grade:hover{background:var(--glass)}
+  .lg{width:44px;flex:none;font-size:24px;font-weight:700;letter-spacing:-.04em;text-align:center;color:var(--soft)}
+  .lg.na{font-size:16px}
+  .lg.band-A{color:#3ddc97}.lg.band-B{color:#f5b942}.lg.band-C{color:#ff9a3c}.lg.band-D,.lg.band-F{color:var(--red)}
   .ring{position:relative;width:52px;height:52px;flex:none}
   .ring svg{transform:rotate(-90deg)}
   .ring .trk{stroke:var(--line)}
@@ -1003,16 +1006,8 @@
       const has = c.grade != null;
       const isOpen = S.open.has(c.id);
       // ring
-      const ring = h('div', { class: 'ring' + (has ? '' : ' na') });
-      const svg = document.createElementNS(SVGNS, 'svg');
-      svg.setAttribute('viewBox', '0 0 52 52'); svg.setAttribute('width', 52); svg.setAttribute('height', 52);
       const L = has ? letterInfo(c.grade) : null;
-      if (L) ring.classList.add('band-' + L.band);
-      const off0 = has && S.noAnim ? C * (1 - L.fill) : C;
-      svg.innerHTML = `<circle class="trk" cx="26" cy="26" r="22" fill="none" stroke-width="4"/><circle class="arc" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off0}"/>`;
-      ring.appendChild(svg);
-      ring.appendChild(h('b', null, has ? L.letter : '–'));
-      if (has) after.push(() => { svg.querySelector('.arc').style.strokeDashoffset = C * (1 - L.fill); });
+      const ring = h('div', { class: 'lg' + (has ? ' band-' + L.band : ' na') }, has ? L.letter : '–');
 
       const num = has ? h('div', { class: 'num' }, S.noAnim ? c.grade.toFixed(1) : '0.0', h('small', null, '%')) : h('div', { class: 'num na' }, 'not posted');
       if (has && !S.noAnim) after.push(() => countUp(num, c.grade));
