@@ -277,6 +277,29 @@
         }
       }
 
+      // Grades only come back when you ask for a specific marking period (quarter/semester),
+      // and middle and upper school sections can be on different ones. Ask for each.
+      try {
+        const byDur = new Map();
+        for (const c of classes) {
+          if (!byDur.has(c.DurationId)) byDur.set(c.DurationId, []);
+          byDur.get(c.DurationId).push({ LeadSectionId: c.leadsectionid || c.sectionid });
+        }
+        const dsl = encodeURIComponent(JSON.stringify([...byDur].map(([DurationId, LeadSectionList]) => ({ DurationId, LeadSectionList }))));
+        const mps = await api(`/api/gradebook/GradeBookMyDayMarkingPeriods?durationSectionList=${dsl}&userId=${uid}&personaId=2`);
+        const cur = mps.filter(m => m.CurrentMarkingPeriod);
+        const ids = [...new Set((cur.length ? cur : mps).map(m => m.MarkingPeriodId).filter(Boolean))];
+        const graded = await Promise.all(ids.map(id =>
+          api(`/api/datadirect/ParentStudentUserClassesGet?userId=${uid}&schoolYearLabel=${yl}&memberLevel=3&persona=2&durationList=${encodeURIComponent(dur.join(','))}&markingPeriodId=${id}`)
+            .then(list => list.map(x => ({ ...x, _mp: id }))).catch(() => [])));
+        const bySection = new Map();
+        for (const g of graded.flat()) if (g.cumgrade != null && g.cumgrade !== '') bySection.set(g.sectionid, g);
+        for (const c of classes) {
+          const g = bySection.get(c.sectionid);
+          if (g) { c.cumgrade = g.cumgrade; c._mp = g._mp; }
+        }
+      } catch {}
+
       // Classes, minus duplicate shadow sections
       const byKey = new Map();
       for (const c of classes) {
@@ -287,7 +310,7 @@
       }
       const nameOf = new Map(classes.map(c => [c.sectionid, clean(c.sectionidentifier)]));
       const cls = [...byKey.values()].map(c => ({
-        id: c.leadsectionid || c.sectionid, duration: c.DurationId, name: clean(c.sectionidentifier), teacher: c.groupownername,
+        id: c.leadsectionid || c.sectionid, duration: c.DurationId, mp: c._mp, name: clean(c.sectionidentifier), teacher: c.groupownername,
         grade: c.cumgrade != null && !isNaN(parseFloat(c.cumgrade)) ? parseFloat(c.cumgrade) : null
       }));
 
@@ -307,9 +330,12 @@
     if (S.detail.has(c.id)) return;
     S.detail.set(c.id, 'loading');
     try {
-      const list = encodeURIComponent(JSON.stringify([{ DurationId: c.duration, LeadSectionList: [{ LeadSectionId: c.id }] }]));
-      const mps = await api(`/api/gradebook/GradeBookMyDayMarkingPeriods?durationSectionList=${list}&userId=${S.data.uid}&personaId=2`);
-      const mp = (mps.find(m => m.CurrentMarkingPeriod) || mps[0] || {}).MarkingPeriodId;
+      let mp = c.mp;
+      if (!mp) {
+        const list = encodeURIComponent(JSON.stringify([{ DurationId: c.duration, LeadSectionList: [{ LeadSectionId: c.id }] }]));
+        const mps = await api(`/api/gradebook/GradeBookMyDayMarkingPeriods?durationSectionList=${list}&userId=${S.data.uid}&personaId=2`);
+        mp = (mps.find(m => m.CurrentMarkingPeriod) || mps[0] || {}).MarkingPeriodId;
+      }
       const rows = await api(`/api/datadirect/GradeBookPerformanceAssignmentStudentList/?sectionId=${c.id}&markingPeriodId=${mp}&studentUserId=${S.data.uid}`);
       S.detail.set(c.id, rows.filter(r => r.Points != null && r.Points !== '').sort((a, b) => (parseBB(b.DateDue) || 0) - (parseBB(a.DateDue) || 0)));
     } catch {
