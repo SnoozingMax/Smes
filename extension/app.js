@@ -57,6 +57,7 @@
     classes: '<path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z"/>',
     pin2: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
   };
@@ -336,6 +337,10 @@
   .xbtn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--soft);background:var(--glass);border:1px solid var(--glass-b)}
   .xbtn:active{transform:scale(.9)}
   .chip.solidbtn{background:var(--solid);color:var(--on-solid);border-color:transparent;font-weight:600}
+  .searchbox{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 16px;height:46px;margin-bottom:12px;color:var(--soft)}
+  .search{flex:1;background:none;border:0;outline:none;color:var(--ink);font:inherit;font-size:15px;height:100%}
+  .search::placeholder{color:var(--soft)}
+  .bub.num{font-size:16px;font-weight:700;color:var(--ink)}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -1479,17 +1484,101 @@
     if (!any) body.appendChild(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Nothing on the bulletin board.')));
   }
 
+  // topic numbers ("Unit 3: Polynomials" -> 3, "Polynomials")
+  const topicNum = name => { const m = /(?:unit|chapter|ch\.?|module|topic|week|lesson|part)\s*#?\s*(\d+)/i.exec(name) || /^\s*(\d+)\b/.exec(name); return m ? +m[1] : null; };
+  const topicTitle = name => name.replace(/^\s*(?:unit|chapter|ch\.?|module|topic|week|lesson|part)\s*#?\s*\d+\s*[:.\-–—]?\s*/i, '').replace(/^\s*\d+\s*[:.\-–—]\s*/, '').trim() || name;
+  const ytOrVid = u => !!ytId(u) || /vimeo\.com|loom\.com|edpuzzle/i.test(u || '');
+  function topicCounts(items) {
+    const c = { files: 0, links: 0, videos: 0, photos: 0, notes: 0 };
+    for (const it of items || []) {
+      const cid = +it.ContentId;
+      if (cid === 3 && it.FileName) c.files++;
+      else if (cid === 2 && it.Url) ytOrVid(it.Url) ? c.videos++ : c.links++;
+      else if (cid === 387) c.videos++;
+      else if (cid === 31) c.photos++;
+      else if (cid === 1 && hasText(it.LongDescription)) c.notes++;
+    }
+    const p = (n, w) => n ? `${n} ${w}${n > 1 ? 's' : ''}` : null;
+    return [p(c.files, 'file'), p(c.links, 'link'), p(c.videos, 'video'), p(c.photos, 'photo'), p(c.notes, 'note')].filter(Boolean).join(' · ') || 'Empty';
+  }
+  // load every topic's contents for counts + search, render once when done
+  async function loadAllTopics(id, topics) {
+    const key = 'all:' + id;
+    if (S.topic[key]) return;
+    S.topic[key] = 'loading';
+    await Promise.all(topics.map(async tp => {
+      const k = tp.TopicID + '/' + tp.TopicIndexID;
+      if (S.topic[k] && S.topic[k].items) return;
+      try {
+        const items = await api(`/api/datadirect/topiccontentget/${tp.TopicID}/?format=json&index_id=${tp.TopicIndexID}&id=${tp.TopicIndexID}`);
+        S.topic[k] = { items: items.sort((a, b) => ((+a.RowIndex || 0) - (+b.RowIndex || 0)) || ((+a.ColumnIndex || 0) - (+b.ColumnIndex || 0)) || ((+a.CellIndex || 0) - (+b.CellIndex || 0))) };
+      } catch {}
+    }));
+    S.topic[key] = 'done';
+    const p = hashParts();
+    if (p[0] === 'classes' && String(p[1]) === String(id) && p[2] === 'topics' && !p[3]) { if (S.topicsRefresh) S.topicsRefresh(); }
+  }
+
   function topicsList(id, pg) {
-    // keep the teacher's order, but if topics are numbered (Unit 1, Chapter 2...) go by the number
-    const num = tp => { const m = /(?:unit|chapter|ch\.?|module|topic|week|lesson|part)\s*#?\s*(\d+)/i.exec(text(tp.Name)) || /^\s*(\d+)\b/.exec(text(tp.Name)); return m ? +m[1] : null; };
     const t0 = [...(pg.topics || [])];
-    const numbered = t0.filter(tp => num(tp) != null).length;
-    const t = numbered >= Math.ceil(t0.length * 0.6) ? t0.map((tp, i) => ({ tp, i, n: num(tp) })).sort((a, b) => ((a.n ?? 1e9) - (b.n ?? 1e9)) || (a.i - b.i)).map(x => x.tp) : t0;
+    const numbered = t0.filter(tp => topicNum(text(tp.Name)) != null).length;
+    const useNums = numbered >= Math.ceil(t0.length * 0.6);
+    const t = useNums ? t0.map((tp, i) => ({ tp, i, n: topicNum(text(tp.Name)) })).sort((a, b) => ((a.n ?? 1e9) - (b.n ?? 1e9)) || (a.i - b.i)).map(x => x.tp) : t0;
     if (!t.length) return h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'No topics yet.'));
-    return rise(h('div', { class: 'card glass' }, t.map(tp => rise(h('a', { class: 'row', href: `#/classes/${id}/topics/${tp.TopicID}/${tp.TopicIndexID}` },
-      h('div', { class: 'bub' }, icon('layers', 15)),
-      h('div', { class: 'main' }, h('div', { class: 't' }, text(tp.Name)), h('div', { class: 'sub' }, text(tp.Description) || (tp.PublishDate ? 'Posted ' + dayName(parseBB(tp.PublishDate)) : ''))),
-      h('span', { class: 'chev' }, icon('chev', 16)))))));
+    loadAllTopics(id, t);
+    S.tq = S.tq || {};
+    const wrap = h('div');
+    const listEl = h('div');
+    const href = tp => `#/classes/${id}/topics/${tp.TopicID}/${tp.TopicIndexID}`;
+    const contentOf = tp => (S.topic[tp.TopicID + '/' + tp.TopicIndexID] || {}).items;
+
+    const paintList = () => {
+      const q = (S.tq[id] || '').trim().toLowerCase();
+      if (!q) {
+        mount(listEl, h('div', { class: 'card glass' }, t.map(tp => {
+          const name = text(tp.Name), n = topicNum(name), items = contentOf(tp);
+          return h('a', { class: 'row', href: href(tp) },
+            h('div', { class: 'bub' + (n != null ? ' num' : '') }, n != null ? String(n) : icon('layers', 15)),
+            h('div', { class: 'main' }, h('div', { class: 't' }, n != null ? topicTitle(name) : name),
+              h('div', { class: 'sub' }, items ? topicCounts(items) : (text(tp.Description) || ' '))),
+            h('span', { class: 'chev' }, icon('chev', 16)));
+        })));
+        return;
+      }
+      // search topic names and everything inside them
+      const hits = [];
+      for (const tp of t) {
+        const name = text(tp.Name);
+        if (name.toLowerCase().includes(q) || text(tp.Description).toLowerCase().includes(q)) hits.push({ kind: 'topic', tp });
+        for (const it of contentOf(tp) || []) {
+          const cid = +it.ContentId;
+          const label = it.ShortDescription || it.FriendlyFileName || '';
+          const hay = [label, it.FriendlyFileName, text(it.LongDescription || '')].join(' ').toLowerCase();
+          if (!hay.includes(q) || cid === 405 || cid === 408) continue;
+          let url = null, ic = 'doc', title = label;
+          if (cid === 3 && it.FileName) url = (it.FilePath || '/ftpimages/892/download/') + it.FileName;
+          else if (cid === 2 && safeUrl(it.Url)) { url = safeUrl(it.Url); ic = ytOrVid(it.Url) ? 'play' : 'out'; }
+          else if (cid === 387) { const m = /src=["']([^"']+)["']/i.exec(it.LongDescription || ''); const u = m && safeUrl(m[1]); url = u && (ytId(u) ? 'https://www.youtube.com/watch?v=' + ytId(u) : u); ic = 'play'; }
+          else if (cid === 1) { url = href(tp); ic = 'classes'; title = title || text(it.LongDescription).slice(0, 80); }
+          if (!url) continue;
+          hits.push({ kind: 'item', tp, url, ic, title: title || 'Item' });
+        }
+      }
+      const loading = S.topic['all:' + id] !== 'done';
+      mount(listEl, hits.length ? h('div', { class: 'card glass' }, hits.slice(0, 60).map(x => {
+        const tn = text(x.tp.Name), n = topicNum(tn), where = n != null ? `Unit ${n} · ${topicTitle(tn)}` : tn;
+        return x.kind === 'topic'
+          ? h('a', { class: 'row', href: href(x.tp) }, h('div', { class: 'bub' + (n != null ? ' num' : '') }, n != null ? String(n) : icon('layers', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, n != null ? topicTitle(tn) : tn), h('div', { class: 'sub' }, 'Topic')), h('span', { class: 'chev' }, icon('chev', 16)))
+          : h('a', { class: 'row', href: x.url }, h('div', { class: 'bub' }, icon(x.ic, 15)), h('div', { class: 'main' }, h('div', { class: 't' }, x.title), h('div', { class: 'sub' }, where)));
+      })) : h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, loading ? 'Still loading topics…' : `Nothing matches “${S.tq[id]}”.`)));
+    };
+    S.topicsRefresh = paintList;
+
+    const input = h('input', { class: 'search', type: 'search', placeholder: 'Search topics, files, links…', value: S.tq[id] || '', autocomplete: 'off', oninput: e => { S.tq[id] = e.target.value; paintList(); } });
+    wrap.appendChild(rise(h('div', { class: 'searchbox glass' }, icon('search', 16), input)));
+    wrap.appendChild(listEl);
+    paintList();
+    return wrap;
   }
 
   function topicView(id, tid, idx) {
