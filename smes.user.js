@@ -334,7 +334,9 @@
   .photo{border-radius:22px;overflow:hidden;margin:12px 0 0;box-shadow:var(--shadow)}
   .photo img{display:block;width:100%;height:auto}
   .photo figcaption{padding:10px 16px;color:var(--soft);font-size:13px}
-  @media(max-width:1250px){.tab:not(.on) span{display:none}.tab:not(.on){padding:0 11px}}
+  .top .ibtn,.top .tabs,.top .mark{flex:none}
+  .top.compact .tab:not(.on) span{display:none}
+  .top.compact .tabs{flex:1 1 auto;justify-content:space-between;margin-left:6px}
   .ti-status{display:flex;align-items:center;gap:7px;font-size:14.5px;color:var(--mid)}
   .ti-status span{color:var(--soft)}
   .ti-status.ok{color:#3ddc97}
@@ -977,9 +979,17 @@
   body.appendChild(main);
   body.appendChild(footEl);
 
+  // show every tab label when they fit; otherwise only the active one, and stretch the bar to fill the gap
+  const fitHeader = () => {
+    const top = document.querySelector('.top'), w = top && top.firstChild;
+    if (!w) return;
+    top.classList.remove('compact');
+    if (w.scrollWidth > w.clientWidth + 1) top.classList.add('compact');
+  };
   const moveInd = () => {
     const on = tabEls[route()] || tabEls.today;
     Object.values(tabEls).forEach(t => t.classList.toggle('on', t === on));
+    fitHeader();
     ind.style.width = on.offsetWidth + 'px';
     ind.style.transform = `translateX(${on.offsetLeft}px)`;
   };
