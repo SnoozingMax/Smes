@@ -54,6 +54,9 @@
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     doc: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5M10 13h5M10 16.5h5"/>',
     desk: '<path d="M3.5 9.5h17M5.5 9.5v10M18.5 9.5v10"/><rect x="8" y="4" width="8" height="5.5" rx="1.2"/>',
+    classes: '<path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    pin2: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
   };
@@ -288,6 +291,35 @@
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:12px 18px;border-radius:999px;font-size:14px;animation:up .35s var(--ease);transition:opacity .3s}
   .toast.out{opacity:0}
   .online{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-size:11px;font-weight:600;color:#a995ff;vertical-align:1px}
+  /* class pages */
+  .back{display:inline-flex;align-items:center;gap:4px;color:var(--soft);font-size:13px;text-decoration:none;margin-bottom:14px;transition:color .2s}
+  .back:hover{color:var(--ink)}
+  .page-h .range{color:var(--soft);font-size:15px;margin-top:10px}
+  .lgs{font-size:15px;font-weight:700}
+  .lgs.band-A{color:#3ddc97}.lgs.band-B{color:#f5b942}.lgs.band-C{color:#ff9a3c}.lgs.band-D,.lgs.band-F{color:var(--red)}
+  .post{border-radius:22px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:10px}
+  .post-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+  .post-h b{font-size:16px;font-weight:620;letter-spacing:-.01em}
+  .post-h span{color:var(--soft);font-size:12.5px;white-space:nowrap}
+  .rich{font-size:14.5px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere}
+  .rich > *:first-child{margin-top:0}
+  .rich p,.rich ul,.rich ol,.rich blockquote{margin:.5em 0}
+  .rich ul,.rich ol{padding-left:1.3em}
+  .rich b,.rich strong,.rich h1,.rich h2,.rich h3,.rich h4{color:var(--ink)}
+  .rich h1,.rich h2,.rich h3,.rich h4{font-size:15.5px;margin:.8em 0 .3em}
+  .rich a{color:#a995ff;text-decoration:underline;text-underline-offset:2px}
+  html[data-theme=light] .rich a{color:#6a4cff}
+  .rich img{max-width:100%;height:auto;border-radius:12px;margin:6px 0}
+  .rich hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+  .tblwrap{overflow-x:auto;margin:8px 0;border-radius:14px;border:1px solid var(--line)}
+  .rich table{border-collapse:collapse;width:100%;font-size:13.5px}
+  .rich td,.rich th{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+  .rich tr:first-child td,.rich th{color:var(--ink);background:var(--glass)}
+  .vid{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:8px 14px;border-radius:999px;background:var(--glass-hi);color:var(--ink)!important;text-decoration:none!important;font-weight:600;font-size:13.5px}
+  .photo{border-radius:22px;overflow:hidden;margin:12px 0 0;box-shadow:var(--shadow)}
+  .photo img{display:block;width:100%;height:auto}
+  .photo figcaption{padding:10px 16px;color:var(--soft);font-size:13px}
+  @media(max-width:1250px){.tab:not(.on) span{display:none}.tab:not(.on){padding:0 11px}}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -398,7 +430,7 @@
       if (!p || (p.AttendanceDisplay === 'N/A' && s.AttendanceDisplay !== 'N/A')) seen.set(k, s);
     }
     return [...seen.values()]
-      .map(s => ({ name: clean(s.CourseTitle), room: s.RoomNumber, teacher: s.Contact, block: s.Block, start: clock(s.MyDayStartTime, d), end: clock(s.MyDayEndTime, d) }))
+      .map(s => ({ sid: s.SectionId, name: clean(s.CourseTitle), room: s.RoomNumber, teacher: s.Contact, block: s.Block, start: clock(s.MyDayStartTime, d), end: clock(s.MyDayEndTime, d) }))
       .filter(s => s.start)
       .sort((a, b) => a.start - b.start);
   }
@@ -755,6 +787,7 @@
   // ---------- views ----------
   const route = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'today');
   const subroute = () => location.hash.replace(/^#\/?/, '').split('/')[1] || '';
+  const hashParts = () => location.hash.replace(/^#\/?/, '').split('/');
   const portalLink = (id, idx) => `/app/student?svcid=edu#assignmentdetail/${id}/${idx}/0/studentmyday--assignment-center`;
   const asgLink = a => portalLink(a.assignment_id, a.assignment_index_id);
   let iCounter = 0;
@@ -765,7 +798,7 @@
   const ind = h('span', { class: 'ind' });
   tabs.appendChild(ind);
   const tabEls = {};
-  for (const [id, label] of [['today', 'Today'], ['work', 'Work'], ['week', 'Week'], ['grades', 'Grades']]) {
+  for (const [id, label] of [['today', 'Today'], ['work', 'Work'], ['week', 'Week'], ['classes', 'Classes'], ['grades', 'Grades']]) {
     tabEls[id] = h('a', { class: 'tab', href: '#/' + (id === 'today' ? '' : id) }, icon(id, 17), h('span', null, label));
     tabs.appendChild(tabEls[id]);
   }
@@ -873,7 +906,8 @@
       rise(h('div', { class: 'card glass' }, d.sched.length
         ? d.sched.map(s => {
           const state = onToday ? (s.end < now ? ' past' : s.start <= now ? ' now' : '') : '';
-          return rise(h('div', { class: 'row' + state },
+          const known = d.cls.some(c => c.id === s.sid);
+          return rise(h(known ? 'a' : 'div', { class: 'row' + state, href: known ? '#/classes/' + s.sid : null },
             h('div', { class: 'bub' }, blockLetter(s)),
             h('div', { class: 'main' }, h('div', { class: 't' }, s.name), h('div', { class: 'sub' }, [s.room && 'Rm ' + s.room, s.teacher].filter(Boolean).join(' · '))),
             h('div', { class: 'end' }, tShort(s.start))));
@@ -1128,6 +1162,202 @@
     return [head, h('div', { class: 'wrap wide' }, grid), list];
   }
 
+  // ---------- class pages ----------
+  // teacher-written HTML -> safe, restyled DOM
+  const OK_TAGS = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'A', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'IMG', 'BLOCKQUOTE', 'HR', 'SUB', 'SUP', 'S', 'CODE', 'PRE']);
+  const safeUrl = u => { u = (u || '').trim(); if (/^\/\//.test(u)) u = 'https:' + u; return /^(https?:|\/(?!\/)|mailto:)/i.test(u) ? u : null; };
+  const ytId = u => (/(?:youtube\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/.exec(u || '') || [])[1];
+  function rich(html) {
+    const src = new DOMParser().parseFromString(html || '', 'text/html').body;
+    const out = h('div', { class: 'rich' });
+    const walk = (node, into) => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 3) { into.appendChild(document.createTextNode(n.nodeValue)); continue; }
+        if (n.nodeType !== 1) continue;
+        const tag = n.tagName;
+        if (tag === 'IFRAME') {
+          const u = safeUrl(n.getAttribute('src'));
+          if (u) into.appendChild(h('a', { class: 'vid', href: ytId(u) ? 'https://www.youtube.com/watch?v=' + ytId(u) : u }, icon('play', 15), n.getAttribute('title') || 'Watch video'));
+          continue;
+        }
+        if (/^(SCRIPT|STYLE|OBJECT|EMBED|FORM|INPUT|BUTTON|SELECT|TEXTAREA|LINK|META)$/.test(tag)) continue;
+        if (!OK_TAGS.has(tag)) { walk(n, into); continue; }
+        const el = document.createElement(tag);
+        if (tag === 'A') { const u = safeUrl(n.getAttribute('href')); if (u) { el.href = u; el.target = '_blank'; el.rel = 'noopener'; } }
+        if (tag === 'IMG') { const u = safeUrl(n.getAttribute('src')); if (!u) continue; el.src = u; el.loading = 'lazy'; el.alt = n.getAttribute('alt') || ''; }
+        if (tag === 'TD' || tag === 'TH') { for (const k of ['colspan', 'rowspan']) if (n.getAttribute(k)) el.setAttribute(k, n.getAttribute(k)); }
+        if (tag === 'TABLE') { const wrap = h('div', { class: 'tblwrap' }); wrap.appendChild(el); walk(n, el); into.appendChild(wrap); continue; }
+        walk(n, el);
+        into.appendChild(el);
+      }
+    };
+    walk(src, out);
+    return out;
+  }
+  const hasText = html => !!(new DOMParser().parseFromString(html || '', 'text/html').body.textContent || '').trim() || /<(img|iframe)/i.test(html || '');
+
+  S.cpage = S.cpage || {};
+  async function loadClassPage(id) {
+    if (S.cpage[id] && !S.cpage[id].err) return;
+    S.cpage[id] = { loading: true };
+    const g = (p, d = []) => api(p).catch(() => d);
+    const q = '?format=json&editMode=false&active=true&future=false&expired=false&contextLabelId=2';
+    try {
+      const [info, ann, txt, news, links, dls, syl, exp, topics] = await Promise.all([
+        g(`/api/datadirect/SectionInfoView/?format=json&sectionId=${id}&associationId=1`),
+        g(`/api/announcement/forsection/${id}/${q}`),
+        g(`/api/text/forsection/${id}/?format=json&contextLabelId=2`),
+        g(`/api/news/forsection/${id}/${q}`),
+        g(`/api/link/forsection/${id}/?format=json&editMode=false&active=false&future=false&expired=false&contextLabelId=2`),
+        g(`/api/download/forsection/${id}/?format=json&editMode=false&active=false&future=false&expired=false&contextLabelId=2`),
+        g(`/api/syllabus/forsection/${id}/?format=json&active=true&future=false&expired=false`),
+        g(`/api/expectation/forsection/${id}/?format=json&active=true&future=false&expired=false`),
+        g(`/api/datadirect/sectiontopicsget/${id}/?format=json&active=true&future=false&expired=false&sharedTopics=false`)
+      ]);
+      S.cpage[id] = { info: (info || []).find(x => x.Id === id || x.LeadSectionId === id) || (info || [])[0] || {}, ann: (ann || []).sort((a, b) => (parseBB(b.PublishDate) || 0) - (parseBB(a.PublishDate) || 0)), txt, news, links, dls, syl, exp, topics: topics || [] };
+    } catch { S.cpage[id] = { err: true }; }
+    const p = hashParts();
+    if (p[0] === 'classes' && String(p[1]) === String(id)) { S.noAnim = true; render(); S.noAnim = false; }
+  }
+  S.topic = S.topic || {};
+  async function loadTopic(tid, idx) {
+    const k = tid + '/' + idx;
+    if (S.topic[k] && !S.topic[k].err) return;
+    S.topic[k] = { loading: true };
+    try {
+      const [info, items] = await Promise.all([
+        api(`/api/datadirect/topicget/${tid}/?format=json`).catch(() => null),
+        api(`/api/datadirect/topiccontentget/${tid}/?format=json&index_id=${idx}&id=${idx}`)
+      ]);
+      S.topic[k] = { info: Array.isArray(info) ? info[0] : info, items: items.sort((a, b) => ((+a.RowIndex || 0) - (+b.RowIndex || 0)) || ((+a.ColumnIndex || 0) - (+b.ColumnIndex || 0)) || ((+a.CellIndex || 0) - (+b.CellIndex || 0))) };
+    } catch { S.topic[k] = { err: true }; }
+    const p = hashParts();
+    if (p[0] === 'classes' && p[3] === String(tid)) { S.noAnim = true; render(); S.noAnim = false; }
+  }
+
+  function classesRoute() {
+    const p = hashParts();
+    if (!p[1]) return classesList();
+    const id = +p[1];
+    if (p[2] === 'topics' && p[3]) return topicView(id, p[3], p[4]);
+    return classView(id, p[2] === 'topics' ? 'topics' : 'board');
+  }
+
+  function classesList() {
+    const d = S.data;
+    const list = [...d.cls].sort((a, b) => a.name.localeCompare(b.name));
+    return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Classes'))),
+      h('div', { class: 'wrap', style: 'padding-bottom:40px' }, rise(h('div', { class: 'card glass' }, list.map(c => {
+        const L = c.grade != null ? letterInfo(c.grade) : null;
+        return rise(h('a', { class: 'row', href: '#/classes/' + c.id },
+          h('div', { class: 'bub' }, icon('classes', 16)),
+          h('div', { class: 'main' }, h('div', { class: 't' }, c.name), h('div', { class: 'sub' }, c.teacher || '')),
+          L ? h('div', { class: 'end lgs band-' + L.band }, L.letter) : null,
+          h('span', { class: 'chev' }, icon('chev', 16))));
+      }))))];
+  }
+
+  const backBtn = (href, label) => rise(h('a', { class: 'back', href }, icon('back', 15), label));
+
+  function classView(id, tab) {
+    const c = S.data.cls.find(x => x.id === id) || { name: 'Class', teacher: '' };
+    const pg = S.cpage[id];
+    if (!pg) loadClassPage(id);
+    const info = (pg && pg.info) || {};
+    const head = h('section', { class: 'page-h wrap' },
+      backBtn('#/classes', 'Classes'),
+      rise(h('h1', null, c.name)),
+      rise(h('div', { class: 'range' }, [info.Teacher || c.teacher, info.Block, info.Room].filter(Boolean).join(' · '))),
+      rise(h('div', { class: 'seg glass worktabs' },
+        h('a', { class: 'segbtn' + (tab === 'board' ? ' on' : ''), href: '#/classes/' + id }, icon('bell', 15), 'Bulletin board'),
+        h('a', { class: 'segbtn' + (tab === 'topics' ? ' on' : ''), href: '#/classes/' + id + '/topics' }, icon('layers', 15), 'Topics', pg && pg.topics ? h('span', { class: 'cnt' }, pg.topics.length) : null))),
+      rise(h('a', { class: 'chip glass', style: 'margin-top:14px', href: `/app/student?svcid=edu#academicclass/${id}/0/${tab === 'topics' ? 'topics' : 'bulletinboard'}` }, icon('out', 14), 'Open in portal')));
+    const body = h('div', { class: 'wrap', style: 'padding-bottom:40px' });
+    if (!pg || pg.loading) body.appendChild(h('div', { class: 'quiet' }, 'Loading…'));
+    else if (pg.err) body.appendChild(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Couldn’t load this class.')));
+    else if (tab === 'topics') body.appendChild(topicsList(id, pg));
+    else boardInto(body, pg);
+    return [head, body];
+  }
+
+  function boardInto(body, pg) {
+    const sec = (title, kids, count) => kids && (!Array.isArray(kids) || kids.length) ? rise(h('div', { class: 'sec' }, h('div', { class: 'label' }, h('span', null, title), count != null ? h('span', null, String(count)) : null), kids)) : null;
+    let any = false;
+    // announcements: newest open, older collapsed
+    const anns = (pg.ann || []).filter(a => a.Name || hasText(a.Description));
+    if (anns.length) {
+      any = true;
+      const showAll = S.annAll === pg;
+      const shown = showAll ? anns : anns.slice(0, 3);
+      body.appendChild(sec('Announcements', [
+        ...shown.map(a => h('div', { class: 'post glass' },
+          h('div', { class: 'post-h' }, h('b', null, a.Name || 'Announcement'), a.PublishDate ? h('span', null, dayName(parseBB(a.PublishDate)).replace(/^(Today|Yesterday|Tomorrow)$/, x => x)) : null),
+          hasText(a.Description) ? rich(a.Description) : null)),
+        anns.length > 3 ? h('button', { class: 'chip glass more', onclick: () => { S.annAll = showAll ? null : pg; S.noAnim = true; render(); S.noAnim = false; } }, showAll ? 'Show fewer' : `Show ${anns.length - 3} older`) : null
+      ], anns.length));
+    }
+    const texts = [...(pg.txt || []), ...(pg.syl || []), ...(pg.exp || [])].filter(t => hasText(t.LongText || t.LongDescription || t.Description));
+    if (texts.length) { any = true; body.appendChild(sec('About this class', texts.map(t => h('div', { class: 'post glass' }, t.Description && (t.LongText || t.LongDescription) ? h('div', { class: 'post-h' }, h('b', null, text(t.Description))) : null, rich(t.LongText || t.LongDescription || t.Description))))); }
+    const news = (pg.news || []).filter(n => n.Name || hasText(n.BriefDescription) || hasText(n.Description));
+    if (news.length) { any = true; body.appendChild(sec('News', news.map(n => h('div', { class: 'post glass' }, h('div', { class: 'post-h' }, h('b', null, n.Name || '')), hasText(n.BriefDescription) ? rich(n.BriefDescription) : null, hasText(n.Description) ? rich(n.Description) : null)))); }
+    const links = (pg.links || []).filter(l => safeUrl(l.Url));
+    if (links.length) { any = true; body.appendChild(sec('Links', h('div', { class: 'card glass' }, links.map(l => h('a', { class: 'row', href: safeUrl(l.Url) },
+      h('div', { class: 'bub' }, icon(ytId(l.Url) ? 'play' : 'out', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, l.ShortDescription || l.UrlDisplay), l.Description ? h('div', { class: 'sub' }, text(l.Description)) : null)))), links.length)); }
+    const dls = (pg.dls || []).filter(f => f.DownloadUrl);
+    if (dls.length) { any = true; body.appendChild(sec('Files', h('div', { class: 'card glass' }, dls.map(f => h('a', { class: 'row', href: f.DownloadUrl },
+      h('div', { class: 'bub' }, icon('doc', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, f.Description || f.FileName), h('div', { class: 'sub' }, [f.GroupName, f.PublishDateDisplay].filter(Boolean).join(' · ')))))), dls.length)); }
+    if (!any) body.appendChild(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Nothing on the bulletin board.')));
+  }
+
+  function topicsList(id, pg) {
+    const t = [...(pg.topics || [])].sort((a, b) => (parseBB(b.PublishDate) || 0) - (parseBB(a.PublishDate) || 0));
+    if (!t.length) return h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'No topics yet.'));
+    return rise(h('div', { class: 'card glass' }, t.map(tp => rise(h('a', { class: 'row', href: `#/classes/${id}/topics/${tp.TopicID}/${tp.TopicIndexID}` },
+      h('div', { class: 'bub' }, icon('layers', 15)),
+      h('div', { class: 'main' }, h('div', { class: 't' }, tp.Name), h('div', { class: 'sub' }, text(tp.Description) || (tp.PublishDate ? 'Posted ' + dayName(parseBB(tp.PublishDate)) : ''))),
+      h('span', { class: 'chev' }, icon('chev', 16)))))));
+  }
+
+  function topicView(id, tid, idx) {
+    const k = tid + '/' + idx;
+    const tp = S.topic[k];
+    if (!tp) loadTopic(tid, idx);
+    const pg = S.cpage[id];
+    if (!pg) loadClassPage(id);
+    const meta = pg && pg.topics ? pg.topics.find(x => String(x.TopicID) === String(tid)) : null;
+    const c = S.data.cls.find(x => x.id === id) || { name: 'Class' };
+    const head = h('section', { class: 'page-h wrap' },
+      backBtn(`#/classes/${id}/topics`, c.name + ' · Topics'),
+      rise(h('h1', null, (meta && meta.Name) || (tp && tp.info && tp.info.Name) || 'Topic')),
+      meta && hasText(meta.Description) ? rise(h('div', { class: 'range' }, text(meta.Description))) : null,
+      rise(h('a', { class: 'chip glass', style: 'margin-top:14px', href: `/app/student?svcid=edu#topicdetail/${tid}/${id}/${id}/${idx}/0/0` }, icon('out', 14), 'Open in portal')));
+    const body = h('div', { class: 'wrap', style: 'padding-bottom:40px' });
+    if (!tp || tp.loading) { body.appendChild(h('div', { class: 'quiet' }, 'Loading…')); return [head, body]; }
+    if (tp.err) { body.appendChild(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Couldn’t load this topic.'))); return [head, body]; }
+    let rowsCard = null;
+    const flush = () => { rowsCard = null; };
+    const addRow = el => { if (!rowsCard) { rowsCard = rise(h('div', { class: 'card glass', style: 'margin-top:12px' })); body.appendChild(rowsCard); } rowsCard.appendChild(el); };
+    for (const it of tp.items) {
+      const cid = +it.ContentId;
+      if (cid === 405 || cid === 408) { if (cid === 405 && it.ShortDescription && it.ShortDescription !== (meta && meta.Name)) { flush(); body.appendChild(rise(h('div', { class: 'label', style: 'margin-top:22px' }, h('span', null, it.ShortDescription)))); } continue; }
+      if (cid === 1) { if (hasText(it.LongDescription)) { flush(); body.appendChild(rise(h('div', { class: 'post glass', style: 'margin-top:12px' }, it.ShortDescription ? h('div', { class: 'post-h' }, h('b', null, it.ShortDescription)) : null, rich(it.LongDescription)))); } continue; }
+      if (cid === 2 && safeUrl(it.Url)) { addRow(h('a', { class: 'row', href: safeUrl(it.Url) }, h('div', { class: 'bub' }, icon(ytId(it.Url) ? 'play' : 'out', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, it.ShortDescription || it.Url), it.LongDescription ? h('div', { class: 'sub' }, text(it.LongDescription)) : null))); continue; }
+      if (cid === 3 && it.FileName) { addRow(h('a', { class: 'row', href: (it.FilePath || '/ftpimages/892/download/') + it.FileName }, h('div', { class: 'bub' }, icon('doc', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, it.ShortDescription || it.FriendlyFileName), h('div', { class: 'sub' }, it.LongDescription ? text(it.LongDescription) : (it.FriendlyFileName || ''))))); continue; }
+      if (cid === 387 && it.LongDescription) {
+        const m = /src=["']([^"']+)["']/i.exec(it.LongDescription); const u = m && safeUrl(m[1]);
+        if (u) addRow(h('a', { class: 'row', href: ytId(u) ? 'https://www.youtube.com/watch?v=' + ytId(u) : u }, h('div', { class: 'bub' }, icon('play', 15)), h('div', { class: 'main' }, h('div', { class: 't' }, it.ShortDescription || 'Video'), h('div', { class: 'sub' }, 'Video'))));
+        continue;
+      }
+      if (cid === 31 && it.FileName) {
+        const u = safeUrl((it.FilePath || '') + it.FileName);
+        if (u) { flush(); body.appendChild(rise(h('figure', { class: 'photo glass' }, h('img', { src: u, loading: 'lazy', alt: it.AlbumDescription || '' }), it.AlbumDescription ? h('figcaption', null, it.AlbumDescription) : null))); }
+        continue;
+      }
+    }
+    if (!body.childNodes.length) body.appendChild(h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'This topic is empty.')));
+    return [head, body];
+  }
+
   function render() {
     iCounter = 0;
     moveInd();
@@ -1144,8 +1374,8 @@
     }
     if (!S.data) { mount(main, h('section', { class: 'hero wrap' }, rise(h('h1', null, h('span', null, '…'))))); return; }
     const r = route();
-    mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : todayView());
-    mount(footEl, h('div', null, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1 2 3 4 to switch · R to refresh · tap a circle to mark progress`), h('div', { class: 'copy' }, `© ${new Date().getFullYear()} Max · `, h('a', { href: 'https://github.com/SnoozingMax/Smes', target: '_blank', rel: 'noopener' }, 'SnoozingMax')));
+    mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : r === 'classes' ? classesRoute() : todayView());
+    mount(footEl, h('div', null, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1–5 to switch · R to refresh · tap a circle to mark progress`), h('div', { class: 'copy' }, `© ${new Date().getFullYear()} Max · `, h('a', { href: 'https://github.com/SnoozingMax/Smes', target: '_blank', rel: 'noopener' }, 'SnoozingMax')));
   }
 
   window.addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -1154,7 +1384,8 @@
     if (e.key === '1') location.hash = '#/';
     if (e.key === '2') location.hash = '#/work';
     if (e.key === '3') location.hash = '#/week';
-    if (e.key === '4') location.hash = '#/grades';
+    if (e.key === '4') location.hash = '#/classes';
+    if (e.key === '5') location.hash = '#/grades';
     if (e.key === 'r') doRefresh();
   });
   document.addEventListener('visibilitychange', () => {
