@@ -316,6 +316,12 @@
   .rich td,.rich th{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
   .rich tr:first-child td,.rich th{color:var(--ink);background:var(--glass)}
   .vid{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:8px 14px;border-radius:999px;background:var(--glass-hi);color:var(--ink)!important;text-decoration:none!important;font-weight:600;font-size:13.5px}
+  .embed{width:100%;height:460px;border:0;border-radius:14px;background:#fff;display:block;margin-bottom:10px}
+  .media{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  .mitem{border-radius:18px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column}
+  .mitem img,.mitem .mph{width:100%;aspect-ratio:16/10;object-fit:cover;display:grid;place-items:center;color:var(--soft)}
+  .mitem span{padding:8px 12px;font-size:13px;color:var(--mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rich td,.rich th{min-width:48px}
   .photo{border-radius:22px;overflow:hidden;margin:12px 0 0;box-shadow:var(--shadow)}
   .photo img{display:block;width:100%;height:auto}
   .photo figcaption{padding:10px 16px;color:var(--soft);font-size:13px}
@@ -1203,7 +1209,8 @@
     const g = (p, d = []) => api(p).catch(() => d);
     const q = '?format=json&editMode=false&active=true&future=false&expired=false&contextLabelId=2';
     try {
-      const [info, ann, txt, news, links, dls, syl, exp, topics] = await Promise.all([
+      const today = new Date(); const fd = `${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}/${today.getFullYear()}`;
+      const [info, ann, txt, news, links, dls, syl, exp, topics, widget, photos, videos, events] = await Promise.all([
         g(`/api/datadirect/SectionInfoView/?format=json&sectionId=${id}&associationId=1`),
         g(`/api/announcement/forsection/${id}/${q}`),
         g(`/api/text/forsection/${id}/?format=json&contextLabelId=2`),
@@ -1212,9 +1219,13 @@
         g(`/api/download/forsection/${id}/?format=json&editMode=false&active=false&future=false&expired=false&contextLabelId=2`),
         g(`/api/syllabus/forsection/${id}/?format=json&active=true&future=false&expired=false`),
         g(`/api/expectation/forsection/${id}/?format=json&active=true&future=false&expired=false`),
-        g(`/api/datadirect/sectiontopicsget/${id}/?format=json&active=true&future=false&expired=false&sharedTopics=false`)
+        g(`/api/datadirect/sectiontopicsget/${id}/?format=json&active=true&future=false&expired=false&sharedTopics=false`),
+        g(`/api/widget/WidgetGet/?contextLabelId=2&contextValue=${id}`, {}),
+        g(`/api/media/sectionmediaget/${id}/?format=json&contentId=31&editMode=false&active=true&future=false&expired=false&contextLabelId=2`),
+        g(`/api/media/sectionmediaget/${id}/?format=json&contentId=167&editMode=false&active=true&future=false&expired=false&contextLabelId=2`),
+        g(`/api/event/forsection/${id}/?format=json&editMode=false&fromDate=${encodeURIComponent(fd)}&toDate=&contextLabelId=2`)
       ]);
-      S.cpage[id] = { info: (info || []).find(x => x.Id === id || x.LeadSectionId === id) || (info || [])[0] || {}, ann: (ann || []).sort((a, b) => (parseBB(b.PublishDate) || 0) - (parseBB(a.PublishDate) || 0)), txt, news, links, dls, syl, exp, topics: topics || [] };
+      S.cpage[id] = { info: (info || []).find(x => x.Id === id || x.LeadSectionId === id) || (info || [])[0] || {}, ann: (ann || []).sort((a, b) => (parseBB(b.PublishDate) || 0) - (parseBB(a.PublishDate) || 0)), txt, news, links, dls, syl, exp, topics: topics || [], widget: widget && widget.LongDescription ? widget : null, media: [...(photos || []), ...(videos || [])], events: events || [] };
     } catch { S.cpage[id] = { err: true }; }
     const p = hashParts();
     if (p[0] === 'classes' && String(p[1]) === String(id)) { S.noAnim = true; render(); S.noAnim = false; }
@@ -1296,6 +1307,27 @@
         anns.length > 3 ? h('button', { class: 'chip glass more', onclick: () => { S.annAll = showAll ? null : pg; S.noAnim = true; render(); S.noAnim = false; } }, showAll ? 'Show fewer' : `Show ${anns.length - 3} older`) : null
       ], anns.length));
     }
+    if (pg.widget) {
+      const m = /src=\\?["']([^"'\\]+)/i.exec(pg.widget.LongDescription); const u = m && safeUrl(m[1].replace(/&amp;/g, '&'));
+      if (u) {
+        any = true;
+        const embed = /^https:\/\/(docs\.google\.com|www\.youtube\.com|calendar\.google\.com)\//.test(u);
+        body.appendChild(sec(pg.widget.ShortDescription || 'Widget', h('div', { class: 'post glass' },
+          embed ? h('iframe', { class: 'embed', src: u, loading: 'lazy', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups' }) : null,
+          h('a', { class: 'vid', href: u }, icon('out', 14), 'Open full size'))));
+      }
+    }
+    const evs = (pg.events || []).filter(e => e.Title || e.BriefDescription);
+    if (evs.length) { any = true; body.appendChild(sec('Upcoming', h('div', { class: 'card glass' }, evs.slice(0, 8).map(e => { const st = parseBB(e.StartDate || e.EventDate); return h('div', { class: 'row' },
+      h('div', { class: 'bub datebub' }, st ? String(st.getDate()) : '•', st ? h('small', null, st.toLocaleDateString([], { month: 'short' })) : null),
+      h('div', { class: 'main' }, h('div', { class: 't' }, e.Title || text(e.BriefDescription)), h('div', { class: 'sub' }, [st && !e.AllDay ? tShort(st) : null, e.Location].filter(Boolean).join(' · ')))); })), evs.length)); }
+    const media = (pg.media || []).filter(m => m.AlbumName || m.CoverFilename);
+    if (media.length) { any = true; body.appendChild(sec('Photos & videos', h('div', { class: 'media' }, media.map(m => {
+      const cover = safeUrl((m.CoverFilePath || m.FilePath || '') + (m.CoverFilename || ''));
+      return h('a', { class: 'mitem glass', href: `/app/student?svcid=edu#academicclass/${pg.info.LeadSectionId || pg.info.Id}/0/bulletinboard` },
+        cover ? h('img', { src: cover, loading: 'lazy', alt: '' }) : h('div', { class: 'mph' }, icon(m.ContentId === 167 ? 'play' : 'doc', 22)),
+        h('span', null, m.ContentId === 167 ? '▶ ' : '', m.AlbumName || 'Album'));
+    })), media.length)); }
     const texts = [...(pg.txt || []), ...(pg.syl || []), ...(pg.exp || [])].filter(t => hasText(t.LongText || t.LongDescription || t.Description));
     if (texts.length) { any = true; body.appendChild(sec('About this class', texts.map(t => h('div', { class: 'post glass' }, t.Description && (t.LongText || t.LongDescription) ? h('div', { class: 'post-h' }, h('b', null, text(t.Description))) : null, rich(t.LongText || t.LongDescription || t.Description))))); }
     const news = (pg.news || []).filter(n => n.Name || hasText(n.BriefDescription) || hasText(n.Description));
