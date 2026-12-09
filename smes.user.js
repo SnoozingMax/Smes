@@ -1408,11 +1408,9 @@
     const list = [...d.cls].sort((a, b) => a.name.localeCompare(b.name));
     return [h('section', { class: 'page-h wrap' }, rise(h('h1', null, 'Classes'))),
       h('div', { class: 'wrap', style: 'padding-bottom:40px' }, rise(h('div', { class: 'card glass' }, list.map(c => {
-        const L = c.grade != null ? letterInfo(c.grade) : null;
         return rise(h('a', { class: 'row', href: '#/classes/' + c.id },
           h('div', { class: 'bub' }, icon('classes', 16)),
           h('div', { class: 'main' }, h('div', { class: 't' }, c.name), h('div', { class: 'sub' }, c.teacher || '')),
-          L ? h('div', { class: 'end lgs band-' + L.band }, L.letter) : null,
           h('span', { class: 'chev' }, icon('chev', 16))));
       }))))];
   }
