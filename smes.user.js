@@ -1489,11 +1489,15 @@
   }
 
   function topicsList(id, pg) {
-    const t = [...(pg.topics || [])].sort((a, b) => (parseBB(b.PublishDate) || 0) - (parseBB(a.PublishDate) || 0));
+    // keep the teacher's order, but if topics are numbered (Unit 1, Chapter 2...) go by the number
+    const num = tp => { const m = /(?:unit|chapter|ch\.?|module|topic|week|lesson|part)\s*#?\s*(\d+)/i.exec(text(tp.Name)) || /^\s*(\d+)\b/.exec(text(tp.Name)); return m ? +m[1] : null; };
+    const t0 = [...(pg.topics || [])];
+    const numbered = t0.filter(tp => num(tp) != null).length;
+    const t = numbered >= Math.ceil(t0.length * 0.6) ? t0.map((tp, i) => ({ tp, i, n: num(tp) })).sort((a, b) => ((a.n ?? 1e9) - (b.n ?? 1e9)) || (a.i - b.i)).map(x => x.tp) : t0;
     if (!t.length) return h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'No topics yet.'));
     return rise(h('div', { class: 'card glass' }, t.map(tp => rise(h('a', { class: 'row', href: `#/classes/${id}/topics/${tp.TopicID}/${tp.TopicIndexID}` },
       h('div', { class: 'bub' }, icon('layers', 15)),
-      h('div', { class: 'main' }, h('div', { class: 't' }, tp.Name), h('div', { class: 'sub' }, text(tp.Description) || (tp.PublishDate ? 'Posted ' + dayName(parseBB(tp.PublishDate)) : ''))),
+      h('div', { class: 'main' }, h('div', { class: 't' }, text(tp.Name)), h('div', { class: 'sub' }, text(tp.Description) || (tp.PublishDate ? 'Posted ' + dayName(parseBB(tp.PublishDate)) : ''))),
       h('span', { class: 'chev' }, icon('chev', 16)))))));
   }
 
@@ -1507,7 +1511,7 @@
     const c = S.data.cls.find(x => x.id === id) || { name: 'Class' };
     const head = h('section', { class: 'page-h wrap' },
       backBtn(`#/classes/${id}/topics`, c.name + ' · Topics'),
-      rise(h('h1', null, (meta && meta.Name) || (tp && tp.info && tp.info.Name) || 'Topic')),
+      rise(h('h1', null, text((meta && meta.Name) || (tp && tp.info && tp.info.Name) || 'Topic'))),
       meta && hasText(meta.Description) ? rise(h('div', { class: 'range' }, text(meta.Description))) : null,
       rise(h('a', { class: 'chip glass', style: 'margin-top:14px', href: `/app/student?svcid=edu#topicdetail/${tid}/${id}/${id}/${idx}/0/0` }, icon('out', 14), 'Open in portal')));
     const body = h('div', { class: 'wrap', style: 'padding-bottom:40px' });
