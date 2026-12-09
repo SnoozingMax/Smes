@@ -326,6 +326,14 @@
   .photo img{display:block;width:100%;height:auto}
   .photo figcaption{padding:10px 16px;color:var(--soft);font-size:13px}
   @media(max-width:1250px){.tab:not(.on) span{display:none}.tab:not(.on){padding:0 11px}}
+  .ti-status{display:flex;align-items:center;gap:7px;font-size:14.5px;color:var(--mid)}
+  .ti-status span{color:var(--soft)}
+  .ti-status.ok{color:#3ddc97}
+  .ti-status.draft{color:#f5b942}
+  .ti-err{color:var(--red);font-size:13.5px;margin-top:10px}
+  .xbtn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--soft);background:var(--glass);border:1px solid var(--glass-b)}
+  .xbtn:active{transform:scale(.9)}
+  .chip.solidbtn{background:var(--solid);color:var(--on-solid);border-color:transparent;font-weight:600}
   /* announcement */
   .ann{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;margin-top:22px;color:var(--mid);font-size:14px;max-width:620px}
   .ann svg{flex:none;margin-top:2px;color:var(--ink)}
@@ -733,12 +741,134 @@
       h('div', { class: 'card glass' }, res.map(r => h('a', { class: 'row', href: r.url, target: '_blank', rel: 'noopener' },
         h('div', { class: 'bub' }, icon(r.ic, 16)), h('div', { class: 'main' }, h('div', { class: 't' }, r.name)))))));
     if (!desc && !res.length && !hasGrade) parts.push(h('div', { class: 'quiet', style: 'text-align:left;padding:18px 2px 0' }, 'No details from your teacher.'));
+    // turn in
+    if (det.DropboxInd && !det.AssessmentInd) parts.push(turnInSection(a, det));
     // actions
     parts.push(h('div', { class: 'sh-actions' },
-      h('a', { class: 'chip glass', href: asgLink(a) }, icon('out', 16), det.DropboxInd ? 'Submit in portal' : 'Open in portal')));
+      h('a', { class: 'chip glass', href: asgLink(a) }, icon('out', 16), 'Open in portal')));
     mount(body, parts);
   }
   window.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+  // ---------- turning in work ----------
+  let fileTypes = null;
+  const getFileTypes = async () => fileTypes || (fileTypes = await api('/api/datadirect/GetValidFileTypes/?format=json').catch(() => []));
+  const extOf = n => '.' + (n.split('.').pop() || '').toLowerCase();
+  async function uploadTemp(file) {
+    if (!csrf) csrf = await api('/api/security/csrftoken');
+    const fd = new FormData();
+    fd.append('files', file, file.name);
+    const r = await fetch('/app/utilities/FileTransferHandler.ashx', { method: 'POST', body: fd, credentials: 'include', headers: { RequestVerificationToken: csrf } });
+    if (!r.ok) throw new Error('upload ' + r.status);
+    const j = await r.json();
+    if (!j || !j[0] || j[0].error) throw new Error((j && j[0] && j[0].error) || 'upload failed');
+    return j[0];
+  }
+  const dropBoxBase = (det, uid) => {
+    const sr = det.SubmissionResults || [];
+    return { AssignmentId: det.AssignmentId, AssignmentIndexId: det.AssignmentIndexId, Detail: sr[0] ? sr[0].Detail || '' : '', DropBoxId: sr[0] ? sr[0].DropBoxId : 0, Files: [], ReadyInd: false, StudentUserId: uid };
+  };
+
+  function turnInSection(a, det) {
+    const box = h('div', { class: 'sh-sec turnin' });
+    let state = { det, busy: '', confirm: false, err: '' };
+    const uid = S.data.uid;
+    const reload = async () => {
+      state.det = await api(`/api/assignment2/UserAssignmentDetailsGetAllStudentData?assignmentIndexId=${a.assignment_index_id}&studentUserId=${uid}&personaId=2`);
+      paint();
+    };
+    const paint = () => {
+      const d = state.det;
+      const sr = d.SubmissionResults || [];
+      const files = sr.filter(r => r.FileName || r.GoogleExternalUrl);
+      const submitted = !!(sr[0] && sr[0].ReadyInd);
+      const resub = !!d.DropBoxResub && !d.PastDue;
+      const editable = !d.CourseEnded && (!submitted || resub);
+      const max = d.DropboxNumFiles || 1;
+      const when = sr[0] && sr[0].LastSubmitDate ? parseBB(sr[0].LastSubmitDate) : null;
+      const status = submitted
+        ? h('div', { class: 'ti-status ok' }, icon('check', 15), `Turned in${when ? ' ' + dayName(when) + ' ' + tShort(when) : ''}`, resub ? h('span', null, ' · you can resubmit until it’s due') : null)
+        : files.length ? h('div', { class: 'ti-status draft' }, icon('ydot', 15), `${files.length} file${files.length > 1 ? 's' : ''} attached · not turned in yet`)
+          : h('div', { class: 'ti-status' }, 'Nothing turned in yet');
+
+      const input = h('input', { type: 'file', multiple: max > 1 ? 'multiple' : null, style: 'display:none', onchange: e => addFiles([...e.target.files]) });
+      const fileRows = files.map(f => h('div', { class: 'row' },
+        h('div', { class: 'bub' }, icon('doc', 15)),
+        h('a', { class: 'main', href: f.DownloadUrl || f.GoogleExternalUrl || '#', style: 'text-decoration:none;color:inherit' }, h('div', { class: 't' }, f.FileName || 'Google file'), h('div', { class: 'sub' }, f.LastSavedDate ? 'Added ' + dayName(parseBB(f.LastSavedDate)) : '')),
+        editable && !state.busy ? h('button', { class: 'xbtn', title: 'Remove', onclick: () => removeFile(f) }, icon('x', 14)) : null));
+
+      const actions = h('div', { class: 'sh-actions', style: 'margin-top:12px' });
+      if (state.busy) actions.appendChild(h('span', { class: 'chip glass' }, icon('refresh', 15), state.busy));
+      else if (state.confirm) {
+        actions.appendChild(h('div', { class: 'confirm', style: 'width:100%;margin-bottom:4px' }, resub
+          ? `You can resubmit until it’s due. Turn in ${files.length} file${files.length > 1 ? 's' : ''} now?`
+          : `Once you turn it in, you can’t change it. Turn in ${files.length} file${files.length > 1 ? 's' : ''}?`));
+        actions.appendChild(h('button', { class: 'chip glass solidbtn', onclick: submit }, icon('check', 15), 'Yes, turn it in'));
+        actions.appendChild(h('button', { class: 'chip glass', onclick: () => { state.confirm = false; paint(); } }, 'Cancel'));
+      } else if (editable) {
+        if (files.length < max) actions.appendChild(h('button', { class: 'chip glass', onclick: () => input.click() }, icon('doc', 15), files.length ? 'Add another file' : 'Add file'));
+        if (files.length && (!submitted || resub)) actions.appendChild(h('button', { class: 'chip glass solidbtn', onclick: () => { state.confirm = true; paint(); } }, icon('check', 15), submitted ? 'Resubmit' : 'Turn in'));
+      }
+      mount(box,
+        h('div', { class: 'label' }, h('span', null, 'Turn in'), h('span', null, max > 1 ? `up to ${max} files` : '1 file')),
+        h('div', { class: 'post glass' }, status,
+          fileRows.length ? h('div', { class: 'card', style: 'box-shadow:none;margin-top:10px;padding:0' }, fileRows) : null,
+          state.err ? h('div', { class: 'ti-err' }, state.err) : null,
+          actions, input));
+    };
+    const addFiles = async list => {
+      const d = state.det;
+      const sr = d.SubmissionResults || [];
+      const existing = sr.filter(r => r.FileName).map(r => r.FileName.toLowerCase());
+      const room = (d.DropboxNumFiles || 1) - existing.length;
+      const types = await getFileTypes();
+      state.err = '';
+      const ok = [];
+      for (const f of list.slice(0, Math.max(0, room))) {
+        const t = types.find(x => (x.Extension || '').toLowerCase() === extOf(f.name));
+        if (!t) { state.err = `${extOf(f.name)} files aren’t allowed.`; continue; }
+        ok.push({ f, typeId: t.fileTypeId });
+      }
+      if (list.length > room) state.err = `Only ${d.DropboxNumFiles} file${d.DropboxNumFiles > 1 ? 's' : ''} allowed.`;
+      if (!ok.length) return paint();
+      const db = dropBoxBase(d, uid);
+      try {
+        let n = 0;
+        for (const { f, typeId } of ok) {
+          state.busy = `Uploading ${++n}/${ok.length}…`; paint();
+          const up = await uploadTemp(f);
+          let name = up.original_name || f.name, i = 1;
+          const base = name.replace(/(\.[^.]+)$/, ''), ext = (name.match(/(\.[^.]+)$/) || [''])[0];
+          while (existing.includes(name.toLowerCase())) name = `${base} (${i++})${ext}`;
+          existing.push(name.toLowerCase());
+          db.Files.push({ Id: 0, Name: up.name, FullPath: name, Size: up.size || f.size, Type: typeId });
+        }
+        state.busy = 'Attaching…'; paint();
+        await post('/api/assignment2/dropboxsavespa', { dropBox: db });
+        state.busy = ''; await reload();
+      } catch (e) { state.busy = ''; state.err = 'Upload failed. Try again or use the portal.'; paint(); }
+    };
+    const removeFile = async f => {
+      const d = state.det;
+      state.busy = 'Removing…'; paint();
+      try {
+        await post('/api/assignment2/dropboxfileremove', { fileId: f.DropBoxFileId, dropBoxId: f.DropBoxId || (d.SubmissionResults[0] || {}).DropBoxId, studentId: uid, assignmentIndexId: d.AssignmentIndexId });
+        state.busy = ''; await reload();
+      } catch { state.busy = ''; state.err = 'Couldn’t remove that file.'; paint(); }
+    };
+    const submit = async () => {
+      const d = state.det;
+      state.confirm = false; state.busy = 'Turning in…'; paint();
+      try {
+        const db = dropBoxBase(d, uid); db.ReadyInd = true;
+        await post('/api/assignment2/dropboxsavespa', { dropBox: db });
+        state.busy = ''; await reload();
+        alertBar('Turned in ✓');
+      } catch { state.busy = ''; state.err = 'Couldn’t turn it in. Try again or use the portal.'; paint(); }
+    };
+    paint();
+    return box;
+  }
 
   // ---------- week ----------
   const monday = d => { const x = day0(d); const wd = x.getDay(); return addDays(x, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd); };
