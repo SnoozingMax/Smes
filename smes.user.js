@@ -6,7 +6,6 @@
 // @grant        none
 // @inject-into  content
 // ==/UserScript==
-
 (() => {
   // Take over the blank page at smes.myschoolapp.com/max and turn it into our own site.
   window.stop();
@@ -298,6 +297,9 @@
   .delta.up{color:#3ddc97}.delta.down{color:var(--red)}
   .bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .confirm{color:var(--mid);font-size:14px;margin-right:4px}
+  .outbar-w{padding-top:14px}
+  .outbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 18px;border-radius:999px;font-size:14px;color:var(--mid)}
+  .outbar b{color:var(--ink);font-weight:600}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:12px 18px;border-radius:999px;font-size:14px;animation:up .35s var(--ease);transition:opacity .3s}
   .toast.out{opacity:0}
   .online{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-size:11px;font-weight:600;color:#a995ff;vertical-align:1px}
@@ -475,7 +477,8 @@
       return d && d.uid === uid ? d : null;
     } catch { return null; }
   };
-  const writeCache = d => { try { localStorage.setItem('smes:cache:' + d.uid, JSON.stringify(d)); } catch {} };
+  const writeCache = d => { try { localStorage.setItem('smes:cache:' + d.uid, JSON.stringify(d)); localStorage.setItem('smes:last', String(d.uid)); } catch {} };
+  const lastUid = () => { try { return localStorage.getItem('smes:last'); } catch { return null; } };
   const getSeen = uid => { try { const v = localStorage.getItem('smes:seen:' + uid); return v ? new Set(JSON.parse(v)) : null; } catch { return null; } };
   const setSeen = (uid, set) => { try { localStorage.setItem('smes:seen:' + uid, JSON.stringify([...set])); } catch {} };
 
@@ -527,8 +530,10 @@
   async function load() {
     S.err = null;
     S.loading = true;
+    if (!S.data) { const lu = lastUid(); const c = lu && readCache(+lu); if (c) { S.data = c; render(); } }
     try {
       const ctx = await api('/api/webapp/context');
+      if (S.out) { S.out = false; render(); }
       const uid = ctx.UserInfo.UserId;
       if (!S.data) { const cached = readCache(uid); if (cached) { S.data = cached; S.noAnim = false; render(); } }
       if (S.data && S.data.uid !== uid) S.data = null;
@@ -640,6 +645,7 @@
       writeCache(S.data);
       S.noAnim = shown;
     } catch (e) {
+      if (e.signedOut) S.out = true;
       if (!S.data) S.err = e; else S.staleErr = true;
     }
     S.loading = false;
@@ -1294,7 +1300,7 @@
     if (w.err) return [head, h('div', { class: 'wrap wide' }, h('div', { class: 'card glass' }, h('div', { class: 'quiet' }, 'Couldn’t load this week’s schedule. You might be signed out.'),
       h('div', { style: 'display:flex;gap:8px;justify-content:center;padding:0 0 22px' },
         h('button', { class: 'chip glass', onclick: () => { S.week = null; render(); } }, icon('refresh', 16), 'Try again'),
-        h('a', { class: 'chip glass', href: '/app/student' }, icon('out', 16), 'Sign in'))))];
+        signBtn())))];
 
     const onDay = (e, d) => day0(e.st) <= day0(d) && day0(d) <= day0(e.en);
     const grid = h('div', { class: 'wk' }, w.days.map(({ d, sched }) => {
@@ -1630,6 +1636,32 @@
     return [head, body];
   }
 
+  // ---------- staying signed in ----------
+  // Opens the portal sign-in in its own tab and watches for the session; closes it and reloads when you're back in.
+  let signWin = null, signPoll = null;
+  const alive = async () => { try { await api('/api/webapp/context'); return true; } catch (e) { return e.signedOut ? false : null; } };
+  const finishSignIn = () => {
+    clearInterval(signPoll); signPoll = null;
+    try { signWin && signWin.close(); } catch {}
+    signWin = null; S.out = false; S.err = null; S.staleErr = false; load();
+  };
+  const signIn = e => {
+    if (e) e.preventDefault();
+    signWin = window.open('/app/student', '_blank');
+    clearInterval(signPoll);
+    const started = Date.now();
+    signPoll = setInterval(async () => {
+      if (Date.now() - started > 10 * 60 * 1000) { clearInterval(signPoll); signPoll = null; return; }
+      if (await alive()) finishSignIn();
+    }, 2000);
+  };
+  const signBtn = () => h('a', { class: 'chip glass', href: '/app/student', onclick: signIn }, icon('out', 16), 'Sign in');
+  // keep the portal session from timing out while this page is open
+  setInterval(async () => {
+    if (document.hidden || S.out || signPoll) return;
+    if (await alive() === false) { S.out = true; S.noAnim = true; render(); S.noAnim = false; }
+  }, 8 * 60 * 1000);
+
   function render() {
     iCounter = 0;
     moveInd();
@@ -1639,14 +1671,16 @@
         rise(h('h1', null, out ? 'Signed out.' : 'Hmm.')),
         rise(h('p', null, out ? 'Sign in to the portal, then come back.' : 'Couldn’t load your stuff.')),
         h('div', { class: 'chips' }, out
-          ? rise(h('a', { class: 'chip glass', href: '/app/student' }, icon('out', 16), 'Sign in'))
+          ? rise(signBtn())
           : rise(h('button', { class: 'chip glass', onclick: doRefresh }, icon('refresh', 16), 'Try again')))));
       mount(footEl);
       return;
     }
     if (!S.data) { mount(main, h('section', { class: 'hero wrap' }, rise(h('h1', null, h('span', null, '…'))))); return; }
     const r = route();
-    mount(main, r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : r === 'classes' ? classesRoute() : todayView());
+    const view = r === 'work' ? workView() : r === 'grades' ? gradesView() : r === 'week' ? weekView() : r === 'classes' ? classesRoute() : todayView();
+    mount(main, S.out ? h('div', { class: 'wrap outbar-w' }, h('div', { class: 'outbar glass' },
+      h('span', null, h('b', null, 'Signed out'), ` · showing ${dayName(S.data.at) === 'Today' ? '' : dayName(S.data.at) + ' '}${tShort(S.data.at)}`), signBtn())) : null, view);
     mount(footEl, h('div', null, S.loading ? 'Updating…' : `${S.staleErr ? 'Couldn’t refresh · showing ' : 'Updated '}${tShort(S.data.at)} · 1–5 to switch · R to refresh · tap a circle to mark progress`), h('div', { class: 'copy' }, `© ${new Date().getFullYear()} Max · `, h('a', { href: 'https://github.com/SnoozingMax/Smes', target: '_blank', rel: 'noopener' }, 'SnoozingMax')));
   }
 
@@ -1661,7 +1695,9 @@
     if (e.key === 'r') doRefresh();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && S.data && Date.now() - S.data.at > 10 * 60 * 1000) load();
+    if (document.hidden) return;
+    if (signPoll) { alive().then(ok => ok && finishSignIn()); return; }
+    if (S.data && (S.out || Date.now() - S.data.at > 10 * 60 * 1000)) load();
   });
 
   render();
