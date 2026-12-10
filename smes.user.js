@@ -143,24 +143,10 @@
 
   /* hero */
   .hero{padding-top:56px;padding-bottom:44px;position:relative}
-  .orb-wrap{position:absolute;right:24px;top:58px;display:flex;flex-direction:column;align-items:center;gap:10px;animation:float 6s ease-in-out infinite}
-  @keyframes float{50%{transform:translateY(-8px)}}
-  .orb{--hue:14;position:relative;width:200px;height:200px;border-radius:50%;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;
-    background:radial-gradient(circle at 30% 28%,hsla(var(--hue),95%,75%,.55),transparent 55%),radial-gradient(circle at 70% 80%,hsla(calc(var(--hue) + 40),90%,55%,.45),transparent 60%),hsla(var(--hue),60%,50%,.12);
-    border:1px solid hsla(var(--hue),90%,80%,.28);box-shadow:inset 0 0 40px hsla(var(--hue),90%,70%,.18),0 20px 60px hsla(var(--hue),90%,50%,.25);
-    -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);transition:background .6s,box-shadow .6s,border-color .6s}
-  .orb-face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 26px;text-align:center;color:var(--ink);pointer-events:none}
-  .orb-face b{font-size:44px;font-weight:700;letter-spacing:-.04em;line-height:1}
-  .orb-face span{font-size:12.5px;color:var(--mid);line-height:1.3}
-  .orb-face.swap{animation:swap .3s ease}
-  @keyframes swap{40%{opacity:0;transform:scale(.85)}}
-  .orb-shine{position:absolute;left:18%;top:12%;width:40%;height:28%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.35),transparent);filter:blur(4px);transition:transform .35s ease-out;pointer-events:none}
-  .orb-hint{font-size:11px;color:var(--soft);letter-spacing:.06em;text-transform:uppercase}
-  .orb-foot{height:30px;display:flex;align-items:center}
-  .orb-act{display:inline-flex;align-items:center;gap:3px;height:30px;padding:0 12px;border-radius:999px;font-size:12.5px;color:var(--mid);background:var(--glass);border:1px solid var(--glass-b)}
-  .orb-act:active{transform:scale(.94)}
-  .orb-face span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  @media(max-width:820px){.orb-wrap{right:12px;top:40px;transform:scale(.72);transform-origin:top right;animation:none}}
+  .orb-wrap{position:absolute;right:-30px;top:10px;display:flex;flex-direction:column;align-items:center}
+  .jelly{touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  .jelly:active{cursor:grabbing}
+  @media(max-width:820px){.orb-wrap{right:0;top:30px;transform:scale(.75);transform-origin:top right}}
   @media(max-width:560px){.orb-wrap{display:none}}
   .hero h1{font-size:64px;line-height:.96;font-weight:680;letter-spacing:-.05em}
   .hero h1 span{color:var(--soft)}
@@ -1052,109 +1038,110 @@
     if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
   }
 
-  // ---------- the orb: a little squishy thing with fun facts ----------
-  async function loadNextBreak() {
-    try {
-      const c = JSON.parse(localStorage.getItem('smes:break') || 'null');
-      if (c && c.day === day0(new Date()).getTime()) return c.ev ? { title: c.ev.title, st: new Date(c.ev.st) } : null;
-    } catch {}
-    const now = new Date(), end = addDays(now, 75);
-    const fmt = d => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
-    let ev = null;
-    try {
-      const list = await api(`/api/mycalendar/list/?startDate=${encodeURIComponent(fmt(now))}&endDate=${encodeURIComponent(fmt(end))}&settingsTypeId=1&calendarSetId=1&recentFilterSave=false`);
-      const fs = list.filter(c => /^(All School Calendar|Middle School)$/.test(c.Calendar)).flatMap(c => (c.Filters || []).filter(f => f.Selected).map(f => f.CalendarId)).join(',');
-      const evs = await post('/api/mycalendar/events', { bulkURL: 'mycalendar/events', startDate: fmt(now), endDate: fmt(end), filterString: fs, showPractice: false, recentSave: false });
-      const b = (evs || []).map(e => ({ title: (e.Title || '').replace(/\s*-\s*School.*$/i, '').trim(), st: parseBB(e.StartDate) }))
-        .filter(e => e.st && e.st > now && /break|no school|holiday|vacation/i.test(e.title)).sort((a, b) => a.st - b.st)[0];
-      if (b) ev = { title: b.title, st: b.st.getTime() };
-    } catch {}
-    try { localStorage.setItem('smes:break', JSON.stringify({ day: day0(new Date()).getTime(), ev })); } catch {}
-    return ev ? { title: ev.title, st: new Date(ev.st) } : null;
-  }
+  // ---------- fidget ----------
+  // a jelly blob to fidget with: poke it, drag it, flick it
+  function funOrb() {
+    const SIZE = 300, N = 32, R = 72, MAXPULL = 48;
+    const cv = h('canvas', { class: 'jelly', width: SIZE, height: SIZE, 'aria-label': 'Jelly fidget' });
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = SIZE * dpr; cv.height = SIZE * dpr; cv.style.width = SIZE + 'px'; cv.style.height = SIZE + 'px';
+    const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+    const home = { x: SIZE / 2, y: SIZE / 2 };
+    const c = { x: home.x, y: home.y, vx: 0, vy: 0 };
+    const pts = Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2; return { a, x: home.x + Math.cos(a) * R, y: home.y + Math.sin(a) * R, vx: 0, vy: 0 }; });
+    let hue = S.jellyHue ?? 14, hueT = hue, drag = null, t = 0, alive = true;
+    const light = () => document.documentElement.getAttribute('data-theme') === 'light';
 
-  const timeLeft = (t, now = new Date()) => {
-    const ms = t - now;
-    if (ms < 0) return 'now';
-    if (ms < 3600e3) return Math.max(1, Math.round(ms / 60e3)) + 'm';
-    if (same(t, now)) return Math.round(ms / 3600e3) + 'h';
-    const days = Math.round((day0(t) - day0(now)) / 864e5);
-    return days === 1 ? 'Tmrw' : days + 'd';
-  };
-  // useful first: what's next, what's coming, what's close
-  function orbFacts(d) {
-    const now = new Date(), facts = [];
-    const open = d.asg.filter(a => !isDone(a) && !a._lateOrig && !isBookkeeping(a) && a._due >= now).sort((a, b) => a._due - b._due);
-    // during school: next class
-    if (d.sched.length && same(d.schedDay, now)) {
-      const next = d.sched.find(x => x.start > now), cur = d.sched.find(x => x.start <= now && now < x.end);
-      if (next) facts.push({ big: timeLeft(next.start), small: `next class · ${next.name}${next.room ? ', Rm ' + next.room : ''}`, go: next.sid && d.cls.some(c => c.id === next.sid) ? '#/classes/' + next.sid : null, label: 'Class page' });
-      else if (cur) facts.push({ big: timeLeft(cur.end), small: `left in ${cur.name}` });
-    }
-    // next test or quiz
-    const test = open.find(a => /test|quiz|exam|assessment/i.test(a.assignment_type || '') || /\b(test|quiz|exam)\b/i.test(a._title));
-    if (test) facts.push({ big: timeLeft(test._due), small: `next ${/quiz/i.test((test.assignment_type || '') + test._title) ? 'quiz' : 'test'} · ${test._title}`, open: test, label: 'Details' });
-    // next thing due
-    const nxt = open.find(a => a !== test);
-    if (nxt) facts.push({ big: timeLeft(nxt._due), small: `next due · ${nxt._title}`, open: nxt, label: 'Details' });
-    // grade closest to the next letter up
-    const close = d.cls.filter(c => c.grade != null).map(c => ({ c, L: letterInfo(c.grade) })).filter(x => x.L.up && x.L.toNext <= 2).sort((a, b) => a.L.toNext - b.L.toNext)[0];
-    if (close) facts.push({ big: gap(close.L.toNext) + '%', small: `to an ${close.L.up[0]} in ${close.c.name}`, go: '#/grades', label: 'Grades' });
-    // missing
-    const miss = d.asg.filter(isLate).length;
-    if (miss) facts.push({ big: String(miss), small: `missing assignment${miss > 1 ? 's' : ''}`, go: '#/work/missing', label: 'See them' });
-    // next break
-    if (S.nextBreak) { const days = Math.ceil((day0(S.nextBreak.st) - day0(now)) / 864e5); facts.push({ big: String(days), small: `day${days === 1 ? '' : 's'} till ${S.nextBreak.title}`, go: '#/week', label: 'Week' }); }
-    if (!facts.length) facts.push({ big: '✓', small: 'nothing coming up' });
-    return facts;
-  }
-
-  function funOrb(d) {
-    const orb = h('button', { class: 'orb', 'aria-label': 'Tap for another fact' });
-    const face = h('div', { class: 'orb-face' });
-    const shine = h('div', { class: 'orb-shine' });
-    orb.append(face, shine);
-    const hues = [14, 265, 195, 150, 330, 40];
-    let i = (S.orbI || 0), facts = orbFacts(d);
-    const foot = h('div', { class: 'orb-foot' });
-    const show = (anim) => {
-      facts = orbFacts(d);
-      const f = facts[i % facts.length];
-      orb.style.setProperty('--hue', hues[i % hues.length]);
-      const content = [h('b', null, f.big), h('span', null, f.small)];
-      const act = f.open || f.go
-        ? h('button', { class: 'orb-act', onclick: () => { if (f.open) openSheet(f.open); else location.hash = f.go; } }, f.label || 'Open', icon('chev', 12))
-        : h('div', { class: 'orb-hint' }, 'tap for more');
-      if (anim) { face.classList.remove('swap'); void face.offsetWidth; face.classList.add('swap'); setTimeout(() => { mount(face, content); mount(foot, act); }, 140); }
-      else { mount(face, content); mount(foot, act); }
-    };
-    show(false);
-    if (!S.nextBreak && !S.breakTried) { S.breakTried = true; loadNextBreak().then(b => { if (b) { S.nextBreak = b; if (orb.isConnected) { i = 0; S.orbI = 0; show(true); } } }); }
-
-    // tilt toward the finger / mouse, squish on press, fling with a springy return
-    let down = null;
-    const setT = (x, y, sx = 1, sy = 1, t = '') => { orb.style.transition = t; orb.style.transform = `translate(${x}px, ${y}px) scale(${sx}, ${sy})`; };
-    orb.addEventListener('pointermove', e => {
-      const r = orb.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
-      shine.style.transform = `translate(${px * 40}%, ${py * 40}%)`;
-      if (down) {
-        const dx = e.clientX - down.x, dy = e.clientY - down.y, dist = Math.hypot(dx, dy);
-        const k = 1 - Math.min(.18, dist / 900);
-        setT(dx * .45, dy * .45, k + (Math.abs(dx) > Math.abs(dy) ? .1 : 0), k + (Math.abs(dy) >= Math.abs(dx) ? .1 : 0));
-        down.moved = down.moved || dist > 8;
+    const step = () => {
+      t += 1 / 60;
+      // center: dragged by the finger, otherwise springs home
+      if (drag) { c.vx += (drag.x - c.x) * .25; c.vy += (drag.y - c.y) * .25; c.vx *= .55; c.vy *= .55; }
+      else { c.vx += (home.x - c.x) * .06; c.vy += (home.y - c.y) * .06; c.vx *= .86; c.vy *= .86; }
+      c.x += c.vx; c.y += c.vy;
+      const breathe = 1 + Math.sin(t * 1.6) * .015;
+      for (let i = 0; i < N; i++) {
+        const p = pts[i];
+        // each point wants to sit on the circle around the (moving) center; lagging behind = jiggle
+        const rx = c.x + Math.cos(p.a) * R * breathe, ry = c.y + Math.sin(p.a) * R * breathe;
+        p.vx += (rx - p.x) * .075; p.vy += (ry - p.y) * .075;
+        // smooth with neighbours so it stays round-ish
+        const l = pts[(i + N - 1) % N], r = pts[(i + 1) % N];
+        p.vx += ((l.x + r.x) / 2 - p.x) * .05; p.vy += ((l.y + r.y) / 2 - p.y) * .05;
+        // finger pokes push the surface in
+        if (drag && drag.poke) {
+          const dx = p.x - drag.x, dy = p.y - drag.y, dd = Math.hypot(dx, dy);
+          if (dd < 34) { p.vx += dx / (dd || 1) * (34 - dd) * .08; p.vy += dy / (dd || 1) * (34 - dd) * .08; }
+        }
+        p.vx *= .9; p.vy *= .9; p.x += p.vx; p.y += p.vy;
       }
-    });
-    orb.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; orb.setPointerCapture(e.pointerId); setT(0, 0, 1.08, .9, 'transform .12s ease-out'); });
-    const release = () => {
-      if (!down) return;
-      const tapped = !down.moved; down = null;
-      setT(0, 0, 1, 1, 'transform .7s cubic-bezier(.3,1.8,.5,1)');
-      if (tapped) { i++; S.orbI = i; show(true); }
+      hue += (hueT - hue) * .08;
     };
-    orb.addEventListener('pointerup', release);
-    orb.addEventListener('pointercancel', release);
-    orb.addEventListener('pointerleave', () => { shine.style.transform = ''; });
-    return h('div', { class: 'orb-wrap' }, orb, foot);
+
+    const draw = () => {
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      // soft shadow
+      ctx.save(); ctx.filter = 'blur(14px)'; ctx.fillStyle = `hsla(${hue},90%,50%,${light() ? .25 : .35})`;
+      ctx.beginPath(); ctx.ellipse(c.x, home.y + R + 14, R * .8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      // body: smooth curve through midpoints
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const p = pts[i % N], q = pts[(i + 1) % N], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+        i === 0 ? ctx.moveTo(mx, my) : ctx.quadraticCurveTo(p.x, p.y, mx, my);
+      }
+      ctx.closePath();
+      const g = ctx.createRadialGradient(c.x - R * .35, c.y - R * .4, R * .1, c.x, c.y, R * 1.15);
+      g.addColorStop(0, `hsla(${hue},95%,${light() ? 78 : 72}%,.95)`);
+      g.addColorStop(.55, `hsla(${hue + 25},85%,${light() ? 62 : 52}%,.85)`);
+      g.addColorStop(1, `hsla(${hue + 50},80%,${light() ? 48 : 32}%,.9)`);
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = `hsla(${hue},100%,88%,.35)`; ctx.stroke();
+      // glossy highlight that slides with the squish
+      ctx.save(); ctx.clip();
+      const hx = c.x - R * .32 + (c.x - home.x) * .15, hy = c.y - R * .42 + (c.y - home.y) * .15;
+      const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, R * .55);
+      hg.addColorStop(0, 'rgba(255,255,255,.55)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hg; ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.restore();
+    };
+
+    const loop = () => {
+      if (!cv.isConnected) { alive = false; return; }
+      if (!document.hidden) { step(); draw(); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+
+    const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * SIZE / r.width, y: (e.clientY - r.top) * SIZE / r.height }; };
+    cv.addEventListener('pointerdown', e => {
+      const p = pos(e);
+      cv.setPointerCapture(e.pointerId);
+      drag = { x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false, poke: true, at: performance.now() };
+      // grab offset so it doesn't jump to the finger
+      drag.ox = c.x - p.x; drag.oy = c.y - p.y;
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const p = pos(e);
+      if (Math.hypot(p.x - drag.sx, p.y - drag.sy) > 6) drag.moved = true;
+      // rubber-band: the further you pull, the harder it resists
+      const dx = p.x - drag.sx, dy = p.y - drag.sy, k = 1 / (1 + Math.hypot(dx, dy) / 120);
+      let mx = dx * k, my = dy * k; const m = Math.hypot(mx, my); if (m > MAXPULL) { mx *= MAXPULL / m; my *= MAXPULL / m; }
+      drag.x = home.x + mx; drag.y = home.y + my;
+      drag.poke = false;
+    });
+    const up = () => {
+      if (!drag) return;
+      const tap = !drag.moved && performance.now() - drag.at < 400;
+      drag = null;
+      if (tap) {
+        // boop: puff out, wobble, new color
+        for (const p of pts) { p.vx += Math.cos(p.a) * 5; p.vy += Math.sin(p.a) * 5; }
+        hueT = (hueT + 47) % 360; S.jellyHue = hueT;
+      }
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    return h('div', { class: 'orb-wrap' }, cv);
   }
 
   function todayView() {
@@ -1182,7 +1169,7 @@
       rise(h('h1', null, now.toLocaleDateString([], { weekday: 'long' }), h('br'), h('span', null, now.toLocaleDateString([], { month: 'long', day: 'numeric' })))),
       rise(h('p', null, lead)), chips,
       d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null,
-      funOrb(d));
+      funOrb());
 
     const blockLetter = s => (/^([A-Z])\s*Block/i.exec(s.block || '') || [])[1] || (s.name[0] || '•');
     const schedLabel = onToday ? 'Classes' : `Classes · ${dayName(d.schedDay)}`;
