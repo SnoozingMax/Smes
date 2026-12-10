@@ -183,6 +183,24 @@
   .work{padding-bottom:40px}
   .more{margin-top:12px}
 
+  .gchart{border-radius:24px;box-shadow:var(--shadow);padding:18px 18px 16px;margin-bottom:18px}
+  .ghead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .gname{font-size:13px;color:var(--soft)}
+  .gval{font-size:30px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:2px;flex-wrap:wrap}
+  .gval small{font-size:15px;color:var(--soft);margin-right:10px}
+  .gval .dl{font-size:12.5px;letter-spacing:0}
+  .dl.flat{color:var(--soft)}
+  .gplot{position:relative;height:190px;margin:0 2px;touch-action:pan-y;cursor:crosshair}
+  .gsvg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink);overflow:visible}
+  .gline{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .gcut{stroke:var(--glass-b);stroke-width:1;stroke-dasharray:3 5}
+  .gcl{position:absolute;right:0;transform:translateY(-120%);font-size:10.5px;color:var(--soft);pointer-events:none}
+  .gdot{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--ink);opacity:.55;pointer-events:none}
+  .gdot.hot{width:12px;height:12px;margin:-6px 0 0 -6px;opacity:0;background:var(--ink);box-shadow:0 0 0 4px var(--glass-hi);transition:opacity .15s}
+  .gtip{position:absolute;opacity:0;pointer-events:none;padding:9px 12px;background:color-mix(in srgb,var(--bg) 90%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;font-size:12px;color:var(--mid);max-width:min(260px,60%);transition:opacity .15s;z-index:2}
+  .gtip b{color:var(--ink);font-size:14px;margin-right:8px}
+  .gw{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gpicks{margin-top:14px}
   .gcard{border-radius:24px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;transition:background .25s}
   .grade{display:flex;align-items:center;gap:16px;padding:16px 18px;width:100%;text-align:left}
   .lg{width:44px;flex:none;font-size:24px;font-weight:700;letter-spacing:-.04em;text-align:center;color:var(--soft)}
@@ -952,6 +970,34 @@
     return { letter, lo, up, fill, band, toNext: up ? up[1] - g : null, cushion: g - lo };
   };
 
+  // ---------- grade history ----------
+  // Replays graded assignments in date order through the same math as calcGrade.
+  // Returns [{t, g, what}] for one class; the last point is pinned to the real grade.
+  function gradeHistory(c) {
+    const perf = c.perf;
+    if (!perf || c.grade == null) return [];
+    const rows = perf.rows.map(r => ({ r, t: parseBB(r.DateDue), p: parseFloat(r.Points), m: parseFloat(r.MaxPoints) }))
+      .filter(x => x.t && !isNaN(x.p) && !x.r.Exempt && x.r.IncludeCumulativeGrade !== false)
+      .sort((a, b) => a.t - b.t);
+    const cats = {};
+    for (const [id, k] of Object.entries(perf.cats)) cats[id] = { ...k, p: 0, m: 0 };
+    const out = [];
+    for (const x of rows) {
+      const k = cats[x.r.AssignmentTypeId] || (cats[x.r.AssignmentTypeId] = { name: x.r.AssignmentType, w: 0, ec: false, p: 0, m: 0 });
+      k.p += x.p; if (!k.ec && !x.r.ExtraCredit && !isNaN(x.m)) k.m += x.m;
+      const g = calcGrade({ method: perf.method, cats }, null, 0, 0);
+      if (g == null) continue;
+      const what = `${text(x.r.AssignmentShortDescription)} · ${+x.p.toFixed(2)}/${isNaN(x.m) ? '?' : +x.m.toFixed(2)}`;
+      const last = out[out.length - 1];
+      if (last && same(last.t, x.t)) { last.g = g; last.what.push(what); } else out.push({ t: day0(x.t), g, what: [what] });
+    }
+    if (!out.length) return [];
+    // nudge so it ends exactly on the portal's number (drops/rounding the replay can't see)
+    const off = c.grade - out[out.length - 1].g;
+    if (Math.abs(off) > 0.005) out.forEach(o => { o.g += off; });
+    return out;
+  }
+
   // ---------- views ----------
   const route = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'today');
   const subroute = () => location.hash.replace(/^#\/?/, '').split('/')[1] || '';
@@ -1232,6 +1278,103 @@
     return box;
   }
 
+  const RANGES = [['2w', '2 weeks', 14], ['1m', 'Month', 31], ['all', 'Term', 0]];
+  function gradeChart(d) {
+    const graded = d.cls.filter(c => c.grade != null && c.perf);
+    if (!graded.length) return null;
+    const hist = new Map(graded.map(c => [c.id, gradeHistory(c)]));
+    const now = new Date();
+    let pick = S.gpick || 'avg', range = S.grange || '1m';
+    if (pick !== 'avg' && !hist.has(pick)) pick = 'avg';
+
+    // average: at each date, mean of every class that has a grade by then
+    const avgSeries = () => {
+      const days = [...new Set([...hist.values()].flat().map(p => +p.t))].sort((a, b) => a - b);
+      return days.map(t => {
+        const vals = [], what = [];
+        for (const [id, hs] of hist) {
+          let v = null;
+          for (const p of hs) { if (+p.t <= t) v = p; else break; }
+          if (v) { vals.push(v.g); if (+v.t === t) what.push(graded.find(c => c.id === id).name + ': ' + v.what[0]); }
+        }
+        return { t: new Date(t), g: vals.reduce((a, b) => a + b, 0) / vals.length, what };
+      });
+    };
+
+    const box = h('div', { class: 'gchart glass' });
+    const draw = () => {
+      const all = pick === 'avg' ? avgSeries() : hist.get(pick);
+      const days = (RANGES.find(r => r[0] === range) || RANGES[1])[2];
+      const from = days ? addDays(day0(now), -days) : (all[0] ? all[0].t : day0(now));
+      // carry the value from before the window in as the starting point
+      const before = all.filter(p => p.t < from).pop();
+      let pts = all.filter(p => p.t >= from);
+      if (before) pts = [{ t: from, g: before.g, what: [], carry: true }, ...pts];
+      const cur = pick === 'avg' ? (all.length ? all[all.length - 1].g : null) : graded.find(c => c.id === pick).grade;
+      if (pts.length) pts.push({ t: now, g: pts[pts.length - 1].g, what: [], carry: true });
+      const start = pts.length ? pts[0].g : cur;
+      const delta = cur != null && start != null ? cur - start : 0;
+
+      const W = 600, H = 190, PT = 14, PB = 14;
+      const gs = pts.map(p => p.g);
+      let lo = Math.min(...gs), hi = Math.max(...gs);
+      if (hi - lo < 4) { const mid = (hi + lo) / 2; lo = mid - 2; hi = mid + 2; }
+      lo -= (hi - lo) * 0.12; hi += (hi - lo) * 0.12; hi = Math.min(hi, 102);
+      const t0 = +(pts[0] || { t: from }).t, t1 = +now;
+      const X = t => ((+t - t0) / Math.max(1, t1 - t0)) * W;
+      const Y = g => PT + (1 - (g - lo) / (hi - lo)) * (H - PT - PB);
+      const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`).join('');
+      const area = pts.length ? `${line}L${W},${H}L0,${H}Z` : '';
+      const ns = 'http://www.w3.org/2000/svg';
+      const sv = (tag, at) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+      const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'gsvg' });
+      const defs = sv('defs', {}), grad = sv('linearGradient', { id: 'gfill', x1: 0, y1: 0, x2: 0, y2: 1 });
+      grad.append(sv('stop', { offset: '0', 'stop-color': 'currentColor', 'stop-opacity': '.16' }), sv('stop', { offset: '1', 'stop-color': 'currentColor', 'stop-opacity': '0' }));
+      defs.appendChild(grad); svg.appendChild(defs);
+      // letter cutoffs inside the visible range
+      const cuts = SCALE.filter(([, v]) => v > lo && v < hi);
+      for (const [, v] of cuts) svg.appendChild(sv('line', { x1: 0, x2: W, y1: Y(v), y2: Y(v), class: 'gcut', 'vector-effect': 'non-scaling-stroke' }));
+      if (area) svg.appendChild(sv('path', { d: area, fill: 'url(#gfill)' }));
+      if (line) svg.appendChild(sv('path', { d: line, class: 'gline', 'vector-effect': 'non-scaling-stroke' }));
+
+      const plot = h('div', { class: 'gplot' }, svg,
+        cuts.map(([L, v]) => h('span', { class: 'gcl', style: `top:${(Y(v) / H * 100).toFixed(2)}%` }, L)),
+        pts.filter(p => !p.carry).map(p => h('i', { class: 'gdot', style: `left:${(X(p.t) / W * 100).toFixed(2)}%;top:${(Y(p.g) / H * 100).toFixed(2)}%` })));
+      const tip = h('div', { class: 'gtip glass' }), cursor = h('i', { class: 'gdot hot' });
+      plot.append(cursor, tip);
+      const real = pts.filter(p => !p.carry);
+      const show = ev => {
+        if (!real.length) return;
+        const r = plot.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width;
+        const p = real.reduce((a, b) => Math.abs(X(b.t) / W - fx) < Math.abs(X(a.t) / W - fx) ? b : a);
+        const px = X(p.t) / W, py = Y(p.g) / H;
+        cursor.style.cssText = `left:${(px * 100).toFixed(2)}%;top:${(py * 100).toFixed(2)}%;opacity:1`;
+        mount(tip, h('b', null, `${p.g.toFixed(2)}%`), h('span', null, p.t.toLocaleDateString([], { month: 'short', day: 'numeric' })),
+          p.what.slice(0, 3).map(w => h('div', { class: 'gw' }, w)), p.what.length > 3 ? h('div', { class: 'gw' }, `+${p.what.length - 3} more`) : null);
+        tip.style.cssText = `opacity:1;top:${py > 0.5 ? 8 : 'auto'}px;bottom:${py > 0.5 ? 'auto' : '8px'};${px > 0.55 ? 'right:' + ((1 - px) * 100 + 2).toFixed(1) + '%' : 'left:' + (px * 100 + 2).toFixed(1) + '%'}`;
+      };
+      const hide = () => { tip.style.opacity = 0; cursor.style.opacity = 0; };
+      plot.addEventListener('pointermove', show);
+      plot.addEventListener('pointerdown', show);
+      plot.addEventListener('pointerleave', hide);
+
+      const sinceTxt = days ? (range === '2w' ? 'in 2 weeks' : 'in a month') : 'this term';
+      const label = pick === 'avg' ? 'Average' : graded.find(c => c.id === pick).name;
+      mount(box,
+        h('div', { class: 'ghead' },
+          h('div', null, h('div', { class: 'gname' }, label),
+            h('div', { class: 'gval' }, cur != null ? cur.toFixed(2) : '–', h('small', null, '%'),
+              Math.abs(delta) >= 0.005 ? h('span', { class: 'dl ' + (delta > 0 ? 'up' : 'down') }, `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(2)} ${sinceTxt}`) : h('span', { class: 'dl flat' }, `No change ${sinceTxt}`))),
+          h('div', { class: 'pills' }, RANGES.map(([k, txt]) => h('button', { class: 'pill glass' + (k === range ? ' on' : ''), onclick: () => { range = S.grange = k; draw(); } }, txt)))),
+        real.length || pts.length ? plot : h('div', { class: 'quiet' }, 'No grades yet.'),
+        h('div', { class: 'pills gpicks' },
+          [['avg', 'Average'], ...graded.map(c => [c.id, c.name])].map(([k, txt]) =>
+            h('button', { class: 'pill glass' + (k === pick ? ' on' : ''), onclick: () => { pick = S.gpick = k; draw(); } }, txt))));
+    };
+    draw();
+    return rise(box);
+  }
+
   function gradesView() {
     const d = S.data;
     const sorted = [...d.cls].sort((a, b) => (b.grade != null) - (a.grade != null) || a.name.localeCompare(b.name));
@@ -1240,6 +1383,8 @@
     const after = [];
     const inners = new Map();
     S.onDetail = c => { const el = inners.get(c.id); if (el && route() === 'grades') mount(el, c.perf ? [whatIf(c), detailContent(c.perf.rows)] : detailContent(S.detail.get(c.id))); };
+    const chart = gradeChart(d);
+    if (chart) wrap.appendChild(chart);
     for (const c of sorted) {
       const has = c.grade != null;
       const isOpen = S.open.has(c.id);
