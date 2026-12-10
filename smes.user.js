@@ -430,6 +430,16 @@
   const tShort = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?(AM|PM)/i, m => m.trim().toLowerCase());
   const dayName = (d, now = new Date()) => same(d, now) ? 'Today' : same(d, addDays(now, 1)) ? 'Tomorrow' : same(d, addDays(now, -1)) ? 'Yesterday'
     : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+  // Today / Tomorrow / Friday (this week) / Next Thursday / In 2 weeks
+  const relDay = (d, now = new Date()) => {
+    if (day0(d) < day0(now)) return 'Ongoing';
+    if (same(d, now)) return 'Today';
+    if (same(d, addDays(now, 1))) return 'Tomorrow';
+    const mon = x => addDays(day0(x), -((x.getDay() + 6) % 7));
+    const wks = Math.round((mon(d) - mon(now)) / 6048e5);
+    const wd = d.toLocaleDateString([], { weekday: 'long' });
+    return wks === 0 ? wd : wks === 1 ? 'Next ' + wd : `In ${wks} weeks`;
+  };
   const yearLabel = d => { const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; return `${y} - ${y + 1}`; };
 
   // ---------- data helpers ----------
@@ -1323,7 +1333,7 @@
         h('div', { class: 'bub datebub' }, String(e.st.getDate()), h('small', null, e.st.toLocaleDateString([], { month: 'short' }))),
         h('div', { class: 'main' }, h('div', { class: 't', title: e.title }, e.title),
           h('div', { class: 'sub' }, [e.allDay ? (same(e.st, e.en) ? 'All day' : `Through ${fmtR(e.en)}`) : tShort(e.st), e.where, e.desc].filter(Boolean).join(' · '))),
-        h('div', { class: 'end' }, dayName(e.st).replace(/,.*$/, ''))))) : h('div', { class: 'quiet' }, 'Nothing on the calendar.'))));
+        h('div', { class: 'end' }, relDay(e.st, now))))) : h('div', { class: 'quiet' }, 'Nothing on the calendar.'))));
 
     return [head, h('div', { class: 'wrap wide' }, grid), list];
   }
