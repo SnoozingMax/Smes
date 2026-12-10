@@ -182,11 +182,13 @@
   .gval small{font-size:15px;color:var(--soft);margin-right:10px}
   .gval .dl{font-size:12.5px;letter-spacing:0}
   .dl.flat{color:var(--soft)}
-  .gplot{position:relative;height:190px;margin:0 2px;touch-action:pan-y;cursor:crosshair}
+  .gplot{position:relative;height:190px;margin:0 40px 0 2px;touch-action:pan-y;cursor:crosshair}
   .gsvg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink);overflow:visible}
   .gline{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
   .gcut{stroke:var(--glass-b);stroke-width:1;stroke-dasharray:3 5}
-  .gcl{position:absolute;right:0;transform:translateY(-120%);font-size:10.5px;color:var(--soft);pointer-events:none}
+  .gcl{position:absolute;left:4px;transform:translateY(-120%);font-size:10.5px;color:var(--soft);pointer-events:none}
+  .gyl{position:absolute;right:-40px;width:34px;text-align:right;transform:translateY(-50%);font-size:10.5px;color:var(--soft);opacity:.7;pointer-events:none;font-variant-numeric:tabular-nums}
+  .gtick{stroke:var(--line);stroke-width:1}
   .gdot{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--ink);opacity:.55;pointer-events:none}
   .gdot.hot{width:12px;height:12px;margin:-6px 0 0 -6px;opacity:0;background:var(--ink);box-shadow:0 0 0 4px var(--glass-hi);transition:opacity .15s}
   .gtip{position:absolute;opacity:0;pointer-events:none;padding:9px 12px;background:color-mix(in srgb,var(--bg) 90%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;font-size:12px;color:var(--mid);max-width:min(260px,60%);transition:opacity .15s;z-index:2}
@@ -969,7 +971,8 @@
   function gradeHistory(c) {
     const perf = c.perf;
     if (!perf || c.grade == null) return [];
-    const rows = perf.rows.map(r => ({ r, t: parseBB(r.DateDue), p: parseFloat(r.Points), m: parseFloat(r.MaxPoints) }))
+    const today = day0(new Date());
+    const rows = perf.rows.map(r => { const t = parseBB(r.DateDue); return { r, t: t && t > today ? today : t, p: parseFloat(r.Points), m: parseFloat(r.MaxPoints) }; })
       .filter(x => x.t && !isNaN(x.p) && !x.r.Exempt && x.r.IncludeCumulativeGrade !== false)
       .sort((a, b) => a.t - b.t);
     const cats = {};
@@ -1302,7 +1305,7 @@
       // carry the value from before the window in as the starting point
       const before = all.filter(p => p.t < from).pop();
       let pts = all.filter(p => p.t >= from);
-      if (before) pts = [{ t: from, g: before.g, what: [], carry: true }, ...pts];
+      if (before && !(pts[0] && same(pts[0].t, from))) pts = [{ t: from, g: before.g, what: [], carry: true }, ...pts];
       const cur = pick === 'avg' ? (all.length ? all[all.length - 1].g : null) : graded.find(c => c.id === pick).grade;
       if (pts.length) pts.push({ t: now, g: pts[pts.length - 1].g, what: [], carry: true });
       const start = pts.length ? pts[0].g : cur;
@@ -1311,9 +1314,11 @@
       const W = 600, H = 190, PT = 14, PB = 14;
       const gs = pts.map(p => p.g);
       let lo = Math.min(...gs), hi = Math.max(...gs);
-      if (hi - lo < 4) { const mid = (hi + lo) / 2; lo = mid - 2; hi = mid + 2; }
-      lo -= (hi - lo) * 0.12; hi += (hi - lo) * 0.12; hi = Math.min(hi, 102);
-      const t0 = +(pts[0] || { t: from }).t, t1 = +now;
+      if (hi - lo < 2) { const mid = (hi + lo) / 2; lo = mid - 1; hi = mid + 1; }
+      const pad = (hi - lo) * 0.25; lo -= pad; hi += pad;
+      const step = [0.25, 0.5, 1, 2, 5, 10, 20].find(s => (hi - lo) / s <= 4) || 25;
+      const ticks = []; for (let v = Math.ceil(lo / step) * step; v < hi; v += step) ticks.push(+v.toFixed(2));
+      const t0 = +(pts[0] || { t: from }).t, t1 = Math.max(+now, ...pts.map(p => +p.t));
       const X = t => ((+t - t0) / Math.max(1, t1 - t0)) * W;
       const Y = g => PT + (1 - (g - lo) / (hi - lo)) * (H - PT - PB);
       const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`).join('');
@@ -1326,12 +1331,14 @@
       defs.appendChild(grad); svg.appendChild(defs);
       // letter cutoffs inside the visible range
       const cuts = SCALE.filter(([, v]) => v > lo && v < hi);
+      for (const v of ticks) svg.appendChild(sv('line', { x1: 0, x2: W, y1: Y(v), y2: Y(v), class: 'gtick', 'vector-effect': 'non-scaling-stroke' }));
       for (const [, v] of cuts) svg.appendChild(sv('line', { x1: 0, x2: W, y1: Y(v), y2: Y(v), class: 'gcut', 'vector-effect': 'non-scaling-stroke' }));
       if (area) svg.appendChild(sv('path', { d: area, fill: 'url(#gfill)' }));
       if (line) svg.appendChild(sv('path', { d: line, class: 'gline', 'vector-effect': 'non-scaling-stroke' }));
 
       const plot = h('div', { class: 'gplot' }, svg,
-        cuts.map(([L, v]) => h('span', { class: 'gcl', style: `top:${(Y(v) / H * 100).toFixed(2)}%` }, L)),
+        ticks.map(v => h('span', { class: 'gyl', style: `top:${(Y(v) / H * 100).toFixed(2)}%` }, `${v}%`)),
+        cuts.map(([L, v]) => h('span', { class: 'gcl', style: `top:${(Y(v) / H * 100).toFixed(2)}%` }, `${L} cutoff`)),
         pts.filter(p => !p.carry).map(p => h('i', { class: 'gdot', style: `left:${(X(p.t) / W * 100).toFixed(2)}%;top:${(Y(p.g) / H * 100).toFixed(2)}%` })));
       const tip = h('div', { class: 'gtip glass' }), cursor = h('i', { class: 'gdot hot' });
       plot.append(cursor, tip);
