@@ -133,11 +133,7 @@
   @keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(4px)}}
 
   /* hero */
-  .hero{padding-top:56px;padding-bottom:44px;position:relative}
-  .orb-wrap{position:absolute;right:-20px;top:20px;display:flex;flex-direction:column;align-items:center}
-  .jelly{touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-  @media(max-width:820px){.orb-wrap{right:0;top:30px;transform:scale(.7);transform-origin:top right}}
-  @media(max-width:560px){.orb-wrap{display:none}}
+  .hero{padding-top:56px;padding-bottom:44px}
   .hero h1{font-size:64px;line-height:.96;font-weight:680;letter-spacing:-.05em}
   .hero h1 span{color:var(--soft)}
   .hero p{font-size:18px;color:var(--mid);margin-top:20px;letter-spacing:-.012em}
@@ -1028,142 +1024,6 @@
     if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
   }
 
-  // ---------- fidget ----------
-  // a clear glass marble: grab it, throw it, it bounces and rolls with real-ish physics
-  function funOrb() {
-    const W = 400, H = 300, R = 46;
-    const G = 2200, E_FLOOR = 0.52, E_WALL = 0.6, ROLL = 1.6, AIR = 0.02;
-    const cv = h('canvas', { class: 'jelly', 'aria-label': 'Glass marble' });
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
-    const floor = H - 34;
-    const b = S.marble || (S.marble = { x: W * .62, y: floor - R, vx: 0, vy: 0, a: 0 });
-    // tiny air bubbles trapped in the glass (ball-local polar coords) so you can see it roll
-    const bubbles = S.marbleBubbles || (S.marbleBubbles = Array.from({ length: 7 }, () => ({ r: Math.random() * R * .7, t: Math.random() * Math.PI * 2, s: .8 + Math.random() * 1.8 })));
-    let grab = null, hist = [], last = performance.now(), awake = true, still = 0;
-    const light = () => document.documentElement.getAttribute('data-theme') === 'light';
-
-    function physics(dt) {
-      if (grab) {
-        // follow the finger with a stiff spring so it feels held, not teleported
-        const tx = Math.max(R, Math.min(W - R, grab.x - grab.ox)), ty = Math.max(R, Math.min(floor - R, grab.y - grab.oy));
-        b.vx = (tx - b.x) / dt * .5; b.vy = (ty - b.y) / dt * .5;
-        b.x += b.vx * dt; b.y += b.vy * dt;
-      } else {
-        b.vy += G * dt;
-        b.vx *= 1 - AIR * dt; b.vy *= 1 - AIR * dt;
-        b.x += b.vx * dt; b.y += b.vy * dt;
-        // floor: bounce, then roll with friction
-        if (b.y > floor - R) {
-          b.y = floor - R;
-          if (b.vy > 60) { b.vy = -b.vy * E_FLOOR; b.vx *= .92; } else b.vy = 0;
-        }
-        if (b.y >= floor - R - .5 && b.vy === 0) b.vx *= Math.exp(-ROLL * dt);
-        if (b.y < R) { b.y = R; b.vy = -b.vy * E_WALL; }
-        if (b.x < R) { b.x = R; b.vx = -b.vx * E_WALL; }
-        if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * E_WALL; }
-      }
-      // rolling without slipping: spin = distance / radius
-      b.a += (b.vx * dt) / R;
-      const moving = Math.abs(b.vx) > 2 || Math.abs(b.vy) > 2 || b.y < floor - R - .5 || grab;
-      still = moving ? 0 : still + dt;
-      if (Math.abs(b.vx) < 2 && !grab && b.y >= floor - R - .5) b.vx = 0;
-    }
-
-    function draw() {
-      const L = light();
-      ctx.clearRect(0, 0, W, H);
-      const lift = Math.max(0, floor - R - b.y), k = 1 / (1 + lift / 140);
-      // shadow + the bright caustic a glass ball focuses onto the floor
-      ctx.save();
-      ctx.filter = 'blur(6px)';
-      ctx.fillStyle = L ? `rgba(30,30,60,${.22 * k})` : `rgba(0,0,0,${.55 * k})`;
-      ctx.beginPath(); ctx.ellipse(b.x + 8, floor + 2, R * .95 * (1.1 - k * .1), 7 * k + 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.filter = 'blur(5px)';
-      ctx.fillStyle = `rgba(255,248,230,${(L ? .55 : .35) * k})`;
-      ctx.beginPath(); ctx.ellipse(b.x + 12, floor + 1, R * .32, 3.5 * k + 1, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, Math.PI * 2); ctx.clip();
-      // glass body: clear in the middle, denser toward the edge (fresnel)
-      const body = ctx.createRadialGradient(b.x, b.y, R * .2, b.x, b.y, R);
-      body.addColorStop(0, L ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.015)');
-      body.addColorStop(.72, L ? 'rgba(200,210,230,.10)' : 'rgba(255,255,255,.05)');
-      body.addColorStop(1, L ? 'rgba(120,130,160,.38)' : 'rgba(255,255,255,.22)');
-      ctx.fillStyle = body; ctx.fillRect(b.x - R, b.y - R, R * 2, R * 2);
-      // light refracted through to the bottom inside edge
-      const glow = ctx.createRadialGradient(b.x + R * .25, b.y + R * .75, 0, b.x + R * .25, b.y + R * .75, R * .75);
-      glow.addColorStop(0, L ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.28)');
-      glow.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = glow; ctx.fillRect(b.x - R, b.y - R, R * 2, R * 2);
-      // bubbles turn with the ball
-      for (const q of bubbles) {
-        const ang = q.t + b.a, bx = b.x + Math.cos(ang) * q.r, by = b.y + Math.sin(ang) * q.r;
-        ctx.beginPath(); ctx.arc(bx, by, q.s, 0, Math.PI * 2);
-        ctx.fillStyle = L ? 'rgba(90,100,130,.25)' : 'rgba(255,255,255,.22)'; ctx.fill();
-        ctx.beginPath(); ctx.arc(bx - q.s * .3, by - q.s * .3, q.s * .35, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill();
-      }
-      // reflection of the light: big soft window + sharp hotspot (stay put while it rolls)
-      ctx.save(); ctx.translate(b.x - R * .38, b.y - R * .42); ctx.rotate(-.6);
-      const win = ctx.createRadialGradient(0, 0, 0, 0, 0, R * .42);
-      win.addColorStop(0, 'rgba(255,255,255,.7)'); win.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = win; ctx.scale(1, .55); ctx.beginPath(); ctx.arc(0, 0, R * .42, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.beginPath(); ctx.arc(b.x - R * .45, b.y - R * .5, R * .07, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fill();
-      ctx.restore();
-      // rim
-      ctx.beginPath(); ctx.arc(b.x, b.y, R - .5, 0, Math.PI * 2);
-      ctx.lineWidth = 1; ctx.strokeStyle = L ? 'rgba(90,100,130,.45)' : 'rgba(255,255,255,.35)'; ctx.stroke();
-    }
-
-    function loop(now) {
-      if (!cv.isConnected) return;
-      let dt = Math.min(.033, (now - last) / 1000); last = now;
-      if (!document.hidden) {
-        // fixed sub-steps keep the bounces stable
-        const n = Math.ceil(dt / .004); for (let i = 0; i < n; i++) physics(dt / n);
-        draw();
-      }
-      if (still > .4 && !grab) { awake = false; return; }
-      requestAnimationFrame(loop);
-    }
-    const wake = () => { if (!awake) { awake = true; still = 0; last = performance.now(); requestAnimationFrame(loop); } };
-    requestAnimationFrame(t => { last = t; loop(t); });
-
-    const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height, t: performance.now() }; };
-    cv.addEventListener('pointerdown', e => {
-      const p = pos(e);
-      if (Math.hypot(p.x - b.x, p.y - b.y) > R + 6) return;   // only grab the ball itself
-      e.preventDefault(); cv.setPointerCapture(e.pointerId);
-      grab = { x: p.x, y: p.y, ox: p.x - b.x, oy: p.y - b.y, sx: p.x, sy: p.y, t0: p.t };
-      hist = [p]; wake();
-    });
-    cv.addEventListener('pointermove', e => {
-      const p = pos(e);
-      cv.style.cursor = grab ? 'grabbing' : Math.hypot(p.x - b.x, p.y - b.y) <= R ? 'grab' : 'default';
-      if (!grab) return;
-      grab.x = p.x; grab.y = p.y; hist.push(p); if (hist.length > 6) hist.shift();
-    });
-    const release = e => {
-      if (!grab) return;
-      const p = e ? pos(e) : hist[hist.length - 1];
-      const tap = Math.hypot(p.x - grab.sx, p.y - grab.sy) < 6 && p.t - grab.t0 < 300;
-      // throw velocity from the last ~80ms of movement
-      const old = hist.find(q => p.t - q.t < 90) || hist[0];
-      const span = Math.max(.016, (p.t - old.t) / 1000);
-      grab = null;
-      if (tap) { b.vy = -760; b.vx += (Math.random() - .5) * 160; }   // tap = little hop
-      else { b.vx = Math.max(-2600, Math.min(2600, (p.x - old.x) / span)); b.vy = Math.max(-2600, Math.min(2600, (p.y - old.y) / span)); }
-      wake();
-    };
-    cv.addEventListener('pointerup', release);
-    cv.addEventListener('pointercancel', () => release());
-    return h('div', { class: 'orb-wrap' }, cv);
-  }
-
   function todayView() {
     const d = S.data, now = new Date();
     const open = d.asg.filter(a => !isDone(a));
@@ -1188,8 +1048,7 @@
     const hero = h('section', { class: 'hero wrap' },
       rise(h('h1', null, now.toLocaleDateString([], { weekday: 'long' }), h('br'), h('span', null, now.toLocaleDateString([], { month: 'long', day: 'numeric' })))),
       rise(h('p', null, lead)), chips,
-      d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null,
-      funOrb());
+      d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null);
 
     const blockLetter = s => (/^([A-Z])\s*Block/i.exec(s.block || '') || [])[1] || (s.name[0] || '•');
     const schedLabel = onToday ? 'Classes' : `Classes · ${dayName(d.schedDay)}`;
