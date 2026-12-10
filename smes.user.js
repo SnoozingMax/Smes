@@ -561,6 +561,7 @@
     if (!S.data) { const lu = lastUid(); const c = lu && readCache(+lu); if (c) { S.data = c; render(); } }
     try {
       const ctx = await api('/api/webapp/context');
+      if (!(ctx && ctx.UserInfo && ctx.UserInfo.UserId > 0)) throw Object.assign(new Error('signed out'), { signedOut: true });
       if (S.out) { S.out = false; render(); }
       const uid = ctx.UserInfo.UserId;
       if (!S.data) { const cached = readCache(uid); if (cached) { S.data = cached; S.noAnim = false; render(); } }
@@ -1794,7 +1795,22 @@
   // ---------- staying signed in ----------
   // Opens the portal sign-in in its own tab and watches for the session; closes it and reloads when you're back in.
   let signWin = null, signPoll = null;
-  const alive = async () => { try { await api('/api/webapp/context'); return true; } catch (e) { return e.signedOut ? false : null; } };
+  // The portal answers /context even when you're signed out, so check for a real user and make a call only a signed-in user can.
+  const alive = async () => {
+    try {
+      const ctx = await api('/api/webapp/context');
+      const uid = ctx && ctx.UserInfo && ctx.UserInfo.UserId;
+      if (!(uid > 0) || (S.data && S.data.uid && uid !== S.data.uid)) return false;
+      await api(`/api/DataDirect/StudentGroupTermList/?studentUserId=${uid}&schoolYearLabel=${encodeURIComponent(yearLabel(new Date()))}&personaId=2`);
+      return true;
+    } catch (e) { return e.signedOut ? false : null; }
+  };
+  // only close the sign-in tab once it's back on the portal past the login screens
+  const signTabDone = () => {
+    if (!signWin || signWin.closed) return true;
+    try { const u = signWin.location.href; return u.startsWith(location.origin) && !/login|signin|logout|sso/i.test(u); }
+    catch { return false; } // still on Microsoft
+  };
   const finishSignIn = () => {
     clearInterval(signPoll); signPoll = null;
     try { signWin && signWin.close(); } catch {}
@@ -1807,7 +1823,7 @@
     const started = Date.now();
     signPoll = setInterval(async () => {
       if (Date.now() - started > 10 * 60 * 1000) { clearInterval(signPoll); signPoll = null; return; }
-      if (await alive()) finishSignIn();
+      if (signTabDone() && await alive()) finishSignIn();
     }, 2000);
   };
   const signBtn = () => h('a', { class: 'chip glass', href: '/app/student', onclick: signIn }, icon('out', 16), 'Sign in');
@@ -1851,7 +1867,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (signPoll) { alive().then(ok => ok && finishSignIn()); return; }
+    if (signPoll) { if (signTabDone()) alive().then(ok => ok && finishSignIn()); return; }
     if (S.data && (S.out || Date.now() - S.data.at > 10 * 60 * 1000)) load();
   });
 
