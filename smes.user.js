@@ -142,7 +142,22 @@
   @keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(4px)}}
 
   /* hero */
-  .hero{padding-top:56px;padding-bottom:44px}
+  .hero{padding-top:56px;padding-bottom:44px;position:relative}
+  .orb-wrap{position:absolute;right:24px;top:58px;display:flex;flex-direction:column;align-items:center;gap:10px;animation:float 6s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-8px)}}
+  .orb{--hue:14;position:relative;width:200px;height:200px;border-radius:50%;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;
+    background:radial-gradient(circle at 30% 28%,hsla(var(--hue),95%,75%,.55),transparent 55%),radial-gradient(circle at 70% 80%,hsla(calc(var(--hue) + 40),90%,55%,.45),transparent 60%),hsla(var(--hue),60%,50%,.12);
+    border:1px solid hsla(var(--hue),90%,80%,.28);box-shadow:inset 0 0 40px hsla(var(--hue),90%,70%,.18),0 20px 60px hsla(var(--hue),90%,50%,.25);
+    -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);transition:background .6s,box-shadow .6s,border-color .6s}
+  .orb-face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 26px;text-align:center;color:var(--ink);pointer-events:none}
+  .orb-face b{font-size:44px;font-weight:700;letter-spacing:-.04em;line-height:1}
+  .orb-face span{font-size:12.5px;color:var(--mid);line-height:1.3}
+  .orb-face.swap{animation:swap .3s ease}
+  @keyframes swap{40%{opacity:0;transform:scale(.85)}}
+  .orb-shine{position:absolute;left:18%;top:12%;width:40%;height:28%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.35),transparent);filter:blur(4px);transition:transform .35s ease-out;pointer-events:none}
+  .orb-hint{font-size:11px;color:var(--soft);letter-spacing:.06em;text-transform:uppercase}
+  @media(max-width:820px){.orb-wrap{right:12px;top:40px;transform:scale(.72);transform-origin:top right;animation:none}}
+  @media(max-width:560px){.orb-wrap{display:none}}
   .hero h1{font-size:64px;line-height:.96;font-weight:680;letter-spacing:-.05em}
   .hero h1 span{color:var(--soft)}
   .hero p{font-size:18px;color:var(--mid);margin-top:20px;letter-spacing:-.012em}
@@ -1033,6 +1048,94 @@
     if (animate) { bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
   }
 
+  // ---------- the orb: a little squishy thing with fun facts ----------
+  async function loadNextBreak() {
+    try {
+      const c = JSON.parse(localStorage.getItem('smes:break') || 'null');
+      if (c && c.day === day0(new Date()).getTime()) return c.ev ? { title: c.ev.title, st: new Date(c.ev.st) } : null;
+    } catch {}
+    const now = new Date(), end = addDays(now, 75);
+    const fmt = d => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+    let ev = null;
+    try {
+      const list = await api(`/api/mycalendar/list/?startDate=${encodeURIComponent(fmt(now))}&endDate=${encodeURIComponent(fmt(end))}&settingsTypeId=1&calendarSetId=1&recentFilterSave=false`);
+      const fs = list.filter(c => /^(All School Calendar|Middle School)$/.test(c.Calendar)).flatMap(c => (c.Filters || []).filter(f => f.Selected).map(f => f.CalendarId)).join(',');
+      const evs = await post('/api/mycalendar/events', { bulkURL: 'mycalendar/events', startDate: fmt(now), endDate: fmt(end), filterString: fs, showPractice: false, recentSave: false });
+      const b = (evs || []).map(e => ({ title: (e.Title || '').replace(/\s*-\s*School.*$/i, '').trim(), st: parseBB(e.StartDate) }))
+        .filter(e => e.st && e.st > now && /break|no school|holiday|vacation/i.test(e.title)).sort((a, b) => a.st - b.st)[0];
+      if (b) ev = { title: b.title, st: b.st.getTime() };
+    } catch {}
+    try { localStorage.setItem('smes:break', JSON.stringify({ day: day0(new Date()).getTime(), ev })); } catch {}
+    return ev ? { title: ev.title, st: new Date(ev.st) } : null;
+  }
+
+  function orbFacts(d) {
+    const now = new Date(), wd = now.getDay(), facts = [];
+    // school day progress
+    if (d.sched.length && same(d.schedDay, now)) {
+      const st = d.sched[0].start, en = d.sched[d.sched.length - 1].end;
+      if (now < st) facts.push({ big: tShort(st), small: 'school starts' });
+      else if (now < en) facts.push({ big: Math.round((now - st) / (en - st) * 100) + '%', small: 'of the school day done' });
+      else facts.push({ big: '✓', small: 'school’s out' });
+    }
+    // weekend
+    if (wd === 0 || wd === 6) facts.push({ big: '🛋', small: 'it’s the weekend' });
+    else { const left = 5 - wd; facts.push(left === 0 ? { big: 'Fri', small: 'last day before the weekend' } : { big: String(left), small: `school day${left > 1 ? 's' : ''} till the weekend` }); }
+    // this week's work
+    const weekEnd = addDays(day0(now), 7 - wd);
+    const dueWeek = d.asg.filter(a => !isDone(a) && !a._lateOrig && !isBookkeeping(a) && a._due >= now && a._due < weekEnd).length;
+    facts.push({ big: String(dueWeek), small: dueWeek === 1 ? 'thing left due this week' : 'things left due this week' });
+    // grades
+    const g = d.cls.filter(c => c.grade != null);
+    if (g.length) { const as = g.filter(c => letterInfo(c.grade).band === 'A').length; facts.push({ big: `${as}/${g.length}`, small: 'classes at an A' }); }
+    if (S.nextBreak) { const days = Math.ceil((day0(S.nextBreak.st) - day0(now)) / 864e5); facts.unshift({ big: String(days), small: `day${days === 1 ? '' : 's'} till ${S.nextBreak.title}` }); }
+    return facts;
+  }
+
+  function funOrb(d) {
+    const orb = h('button', { class: 'orb', 'aria-label': 'Tap for another fact' });
+    const face = h('div', { class: 'orb-face' });
+    const shine = h('div', { class: 'orb-shine' });
+    orb.append(face, shine);
+    const hues = [14, 265, 195, 150, 330, 40];
+    let i = (S.orbI || 0), facts = orbFacts(d);
+    const show = (anim) => {
+      facts = orbFacts(d);
+      const f = facts[i % facts.length];
+      orb.style.setProperty('--hue', hues[i % hues.length]);
+      const content = [h('b', null, f.big), h('span', null, f.small)];
+      if (anim) { face.classList.remove('swap'); void face.offsetWidth; face.classList.add('swap'); setTimeout(() => mount(face, content), 140); }
+      else mount(face, content);
+    };
+    show(false);
+    if (!S.nextBreak && !S.breakTried) { S.breakTried = true; loadNextBreak().then(b => { if (b) { S.nextBreak = b; if (orb.isConnected) { i = 0; S.orbI = 0; show(true); } } }); }
+
+    // tilt toward the finger / mouse, squish on press, fling with a springy return
+    let down = null;
+    const setT = (x, y, sx = 1, sy = 1, t = '') => { orb.style.transition = t; orb.style.transform = `translate(${x}px, ${y}px) scale(${sx}, ${sy})`; };
+    orb.addEventListener('pointermove', e => {
+      const r = orb.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+      shine.style.transform = `translate(${px * 40}%, ${py * 40}%)`;
+      if (down) {
+        const dx = e.clientX - down.x, dy = e.clientY - down.y, dist = Math.hypot(dx, dy);
+        const k = 1 - Math.min(.18, dist / 900);
+        setT(dx * .45, dy * .45, k + (Math.abs(dx) > Math.abs(dy) ? .1 : 0), k + (Math.abs(dy) >= Math.abs(dx) ? .1 : 0));
+        down.moved = down.moved || dist > 8;
+      }
+    });
+    orb.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; orb.setPointerCapture(e.pointerId); setT(0, 0, 1.08, .9, 'transform .12s ease-out'); });
+    const release = () => {
+      if (!down) return;
+      const tapped = !down.moved; down = null;
+      setT(0, 0, 1, 1, 'transform .7s cubic-bezier(.3,1.8,.5,1)');
+      if (tapped) { i++; S.orbI = i; show(true); }
+    };
+    orb.addEventListener('pointerup', release);
+    orb.addEventListener('pointercancel', release);
+    orb.addEventListener('pointerleave', () => { shine.style.transform = ''; });
+    return h('div', { class: 'orb-wrap' }, orb, h('div', { class: 'orb-hint' }, 'tap me'));
+  }
+
   function todayView() {
     const d = S.data, now = new Date();
     const open = d.asg.filter(a => !isDone(a));
@@ -1057,7 +1160,8 @@
     const hero = h('section', { class: 'hero wrap' },
       rise(h('h1', null, now.toLocaleDateString([], { weekday: 'long' }), h('br'), h('span', null, now.toLocaleDateString([], { month: 'long', day: 'numeric' })))),
       rise(h('p', null, lead)), chips,
-      d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null);
+      d.ann ? rise(h('div', { class: 'ann glass' }, icon('bell', 18), h('div', null, d.ann))) : null,
+      funOrb(d));
 
     const blockLetter = s => (/^([A-Z])\s*Block/i.exec(s.block || '') || [])[1] || (s.name[0] || '•');
     const schedLabel = onToday ? 'Classes' : `Classes · ${dayName(d.schedDay)}`;
