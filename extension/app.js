@@ -98,7 +98,7 @@
     --shadow:0 10px 30px rgba(20,20,40,.08);--topbg:rgba(243,243,246,.75);
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{background:var(--bg);min-height:100%}
+  html,body{background:var(--bg);min-height:100%;overscroll-behavior-y:none}
   body{font:15px/1.5 ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
   a{color:inherit;text-decoration:none}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
@@ -1196,6 +1196,17 @@
   const main = h('main');
   const footEl = h('div', { class: 'foot wrap' });
   body.appendChild(h('div', { class: 'bgfx' }));
+  // stop Safari's pull-to-refresh: block a downward drag only when the page (and whatever you're touching) is already at the top
+  let tY = 0;
+  addEventListener('touchstart', e => { tY = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (e.touches.length !== 1 || e.touches[0].clientY <= tY || scrollY > 0) return;
+    for (let n = e.target; n && n !== document.body; n = n.parentElement) {
+      if (n.scrollTop > 0) return;                                   // inner list scrolled down: let it scroll up
+      if (n.tagName === 'INPUT' && n.type === 'range') return;       // sliders
+    }
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
   applyLook();
   body.appendChild(h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'mark', href: '#/' }, h('i'), 'smes', h('span', { class: 'but' }, 'but better')), tabs, deskBtn, themeBtn, refreshBtn, portalBtn)));
