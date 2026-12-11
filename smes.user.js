@@ -172,6 +172,7 @@
   .wl.busy{opacity:.5}
   .lk-dim{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:12px;color:var(--soft)}
   .lk-dim input{flex:1;accent-color:var(--acc)}
+  .lk-val{width:34px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mid)}
   .ibtn.on{color:var(--ink);background:var(--glass-hi)}
   @media(hover:hover){.sw:hover{transform:scale(1.1)}.lk-reset:hover{color:var(--ink)}}
   .ibtn.flip svg{animation:flip .5s var(--ease)}
@@ -475,7 +476,7 @@
     ['plain', 'Plain', '#09090b', '#f3f3f6'], ['night', 'Navy', '#070b16', '#edf2fb'], ['plum', 'Plum', '#0f0914', '#f4f0fa'],
     ['forest', 'Forest', '#070e0b', '#eef6f1'], ['cocoa', 'Cocoa', '#110c09', '#f7f2ec'], ['black', 'Black', '#000000', '#ffffff']];
   // saved per school account (keyed by user id), falling back to the device's last choice
-  const LOOK0 = { acc: '#ff5a3c', tint: 'plain', wall: 'none', dim: 35 };
+  const LOOK0 = { acc: '#ff5a3c', tint: 'plain', wall: 'none', op: 80 };
   const lookUid = () => ((() => { try { return S.data && S.data.uid; } catch { return null; } })()) || (() => { try { return localStorage.getItem('smes:last'); } catch { return null; } })() || 'anon';
   const getLook = () => {
     try { const raw = localStorage.getItem('smes:look:' + lookUid()) || localStorage.getItem('smes:look') || '{}'; return { ...LOOK0, ...JSON.parse(raw) }; }
@@ -526,7 +527,7 @@
     root.toggleAttribute('data-wall', on);
     if (wallEl) {
       wallEl.style.background = img ? `center/cover no-repeat url("${img}")` : w ? (dark ? w[2] : w[3]) : '';
-      wallEl.style.setProperty('--dim', on ? (img ? l.dim : Math.round(l.dim / 3)) / 100 : 0);
+      wallEl.style.setProperty('--dim', on ? 1 - l.op / 100 : 0);
     }
     lookFor = lookUid();
     const fav = document.querySelector('link[rel=icon]');
@@ -1163,11 +1164,12 @@
               onclick: e => { if (img && l.wall !== 'photo') { e.preventDefault(); setLook({ ...getLook(), wall: 'photo' }); paint(); } } }, img ? null : icon('plus', 16), file);
             return tile;
           })()),
-        l.wall !== 'none' ? h('label', { class: 'lk-dim' }, h('span', null, 'Dim'), (() => {
-          const r = h('input', { type: 'range', min: 0, max: 90, value: l.dim });
-          r.addEventListener('input', () => setLook({ ...getLook(), dim: +r.value }));
-          return r;
-        })()) : null,
+        l.wall !== 'none' ? (() => {
+          const val = h('span', { class: 'lk-val' }, l.op + '%');
+          const r = h('input', { type: 'range', min: 10, max: 100, value: l.op });
+          r.addEventListener('input', () => { val.textContent = r.value + '%'; setLook({ ...getLook(), op: +r.value }); });
+          return h('label', { class: 'lk-dim' }, h('span', null, 'Opacity'), r, val);
+        })() : null,
         h('div', { class: 'lk-foot' },
           h('button', { class: 'lk-reset', onclick: () => { setLook({ ...LOOK0 }); paint(); } }, 'Reset'),
           l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: () => { setWallImg(null); setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Remove photo') : null,
