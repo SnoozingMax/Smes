@@ -45,6 +45,7 @@
     grades: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     refresh: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 4v5h-5"/>',
     moon: '<path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16.6A4.4 4.4 0 0 0 21 10.8C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="14.5" cy="7" r="1.1"/><circle cx="17" cy="10.5" r="1.1"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
     out: '<path d="M7 17L17 7M9 7h8v8"/>',
@@ -113,6 +114,12 @@
   .bgfx{position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(40px);
     background:radial-gradient(38% 30% at 18% 12%,var(--glow1),transparent 70%),radial-gradient(32% 28% at 88% 8%,var(--glow2),transparent 70%),radial-gradient(40% 35% at 70% 90%,var(--glow3),transparent 70%);
     animation:drift 24s ease-in-out infinite alternate}
+  .wall{position:fixed;inset:0;z-index:-2;pointer-events:none;transition:opacity .4s}
+  .wall::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--dim,0);transition:opacity .3s}
+  html:not([data-wall]) .wall{display:none}
+  html[data-wall] body{background:transparent}
+  html[data-wall] .bgfx{display:none}
+  html[data-wall] .top{background:color-mix(in srgb,var(--bg) 55%,transparent)}
   @keyframes drift{to{transform:translate3d(-3%,4%,0) rotate(6deg) scale(1.06)}}
   .glass{background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
   .wrap{max-width:800px;margin:0 auto;padding:0 24px}
@@ -151,7 +158,20 @@
   .bgsw{box-shadow:inset 0 0 0 1px var(--glass-b)}
   .sw.custom{background:var(--c,conic-gradient(#ff5a3c,#f5a524,#2fbf71,#22b8cf,#4c7dff,#a46bff,#ff3b7f,#ff5a3c));cursor:pointer;overflow:visible}
   .sw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
-  .lk-reset{margin-top:14px;font-size:12.5px;color:var(--soft)}
+  .lk-reset{font-size:12.5px;color:var(--soft)}
+  .lk-foot{display:flex;align-items:center;gap:14px;margin-top:14px}
+  .lk-acct{margin-left:auto;font-size:11.5px;color:var(--soft);opacity:.75}
+  .wl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .wl{position:relative;width:38px;height:30px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--glass-b);background-size:cover;transition:transform .2s var(--ease);display:grid;place-items:center;color:var(--soft);font-size:11px;cursor:pointer;overflow:visible}
+  .wl::after{content:"";position:absolute;inset:-4px;border-radius:13px;border:2px solid transparent;transition:border-color .2s}
+  .wl.on::after{border-color:var(--ink)}
+  .wl:active{transform:scale(.92)}
+  .wl.none{background:var(--glass)}
+  .wl.photo{background:var(--glass);margin:0}
+  .wl.photo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .wl.busy{opacity:.5}
+  .lk-dim{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:12px;color:var(--soft)}
+  .lk-dim input{flex:1;accent-color:var(--acc)}
   .ibtn.on{color:var(--ink);background:var(--glass-hi)}
   @media(hover:hover){.sw:hover{transform:scale(1.1)}.lk-reset:hover{color:var(--ink)}}
   .ibtn.flip svg{animation:flip .5s var(--ease)}
@@ -454,9 +474,42 @@
   const TINTS = [
     ['plain', 'Plain', '#09090b', '#f3f3f6'], ['night', 'Navy', '#070b16', '#edf2fb'], ['plum', 'Plum', '#0f0914', '#f4f0fa'],
     ['forest', 'Forest', '#070e0b', '#eef6f1'], ['cocoa', 'Cocoa', '#110c09', '#f7f2ec'], ['black', 'Black', '#000000', '#ffffff']];
-  const getLook = () => { try { return { acc: '#ff5a3c', tint: 'plain', ...JSON.parse(localStorage.getItem('smes:look') || '{}') }; } catch { return { acc: '#ff5a3c', tint: 'plain' }; } };
-  const setLook = l => { try { localStorage.setItem('smes:look', JSON.stringify(l)); } catch {} applyLook(); };
+  // saved per school account (keyed by user id), falling back to the device's last choice
+  const LOOK0 = { acc: '#ff5a3c', tint: 'plain', wall: 'none', dim: 35 };
+  const lookUid = () => ((() => { try { return S.data && S.data.uid; } catch { return null; } })()) || (() => { try { return localStorage.getItem('smes:last'); } catch { return null; } })() || 'anon';
+  const getLook = () => {
+    try { const raw = localStorage.getItem('smes:look:' + lookUid()) || localStorage.getItem('smes:look') || '{}'; return { ...LOOK0, ...JSON.parse(raw) }; }
+    catch { return { ...LOOK0 }; }
+  };
+  const setLook = l => { try { localStorage.setItem('smes:look:' + lookUid(), JSON.stringify(l)); } catch {} applyLook(); };
+  const getWallImg = () => { try { return localStorage.getItem('smes:wall:' + lookUid()); } catch { return null; } };
+  const setWallImg = d => { const k = 'smes:wall:' + lookUid(); if (d) localStorage.setItem(k, d); else try { localStorage.removeItem(k); } catch {} };
+  // built-in wallpapers: [id, name, dark, light]
+  const WALLS = [
+    ['aurora', 'Aurora',
+      'radial-gradient(55% 45% at 18% 18%,color-mix(in srgb,var(--acc) 55%,transparent),transparent 70%),radial-gradient(50% 50% at 85% 25%,rgba(106,76,255,.45),transparent 70%),radial-gradient(60% 55% at 60% 95%,rgba(34,184,207,.35),transparent 70%),#07070c',
+      'radial-gradient(55% 45% at 18% 18%,color-mix(in srgb,var(--acc) 35%,transparent),transparent 70%),radial-gradient(50% 50% at 85% 25%,rgba(106,76,255,.25),transparent 70%),radial-gradient(60% 55% at 60% 95%,rgba(34,184,207,.25),transparent 70%),#f6f6fa'],
+    ['dusk', 'Dusk', 'linear-gradient(165deg,#120c2a 0%,#361844 45%,#8a3a2c 100%)', 'linear-gradient(165deg,#e5e9ff 0%,#f6dcef 50%,#ffe3cf 100%)'],
+    ['ocean', 'Ocean', 'linear-gradient(180deg,#030d18 0%,#0a2540 55%,#0d4a58 100%)', 'linear-gradient(180deg,#eef6fd 0%,#d6ebf7 55%,#c6e7ea 100%)'],
+    ['dots', 'Dots', 'radial-gradient(circle,rgba(255,255,255,.13) 1px,transparent 1.6px) 0 0/22px 22px,#09090b', 'radial-gradient(circle,rgba(0,0,0,.13) 1px,transparent 1.6px) 0 0/22px 22px,#f3f3f6']];
+  let wallEl = null;
   const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  let lookFor = null;
+  // shrink a picked photo so it fits in storage (≈ ≤ 1600px, jpeg)
+  async function shrinkImage(f) {
+    const url = URL.createObjectURL(f);
+    try {
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      for (const [max, q] of [[1800, .82], [1400, .75], [1000, .7]]) {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const d = c.toDataURL('image/jpeg', q);
+        if (d.length < 1.2e6) return d;
+      }
+      throw new Error('too big');
+    } finally { URL.revokeObjectURL(url); }
+  }
   function applyLook() {
     const l = getLook(), dark = (root.getAttribute('data-theme') || 'dark') === 'dark';
     const t = TINTS.find(x => x[0] === l.tint) || TINTS[0], bg = dark ? t[2] : t[3];
@@ -465,6 +518,17 @@
     if (l.acc.toLowerCase() !== '#ff5a3c') root.setAttribute('data-acc', ''); else root.removeAttribute('data-acc');
     if (t[0] === 'plain') { st.removeProperty('--bg'); st.removeProperty('--topbg'); }
     else { st.setProperty('--bg', bg); st.setProperty('--topbg', hexA(bg, dark ? .72 : .75)); }
+    // wallpaper
+    if (!wallEl) wallEl = h('div', { class: 'wall' });
+    if (document.body && wallEl.parentNode !== document.body) document.body.prepend(wallEl);
+    const w = WALLS.find(x => x[0] === l.wall), img = l.wall === 'photo' ? getWallImg() : null;
+    const on = !!(w || img);
+    root.toggleAttribute('data-wall', on);
+    if (wallEl) {
+      wallEl.style.background = img ? `center/cover no-repeat url("${img}")` : w ? (dark ? w[2] : w[3]) : '';
+      wallEl.style.setProperty('--dim', on ? (img ? l.dim : Math.round(l.dim / 3)) / 100 : 0);
+    }
+    lookFor = lookUid();
     const fav = document.querySelector('link[rel=icon]');
     if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${l.acc}"/></svg>`);
   }
@@ -1081,8 +1145,33 @@
           ACCENTS.map(([c, n]) => h('button', { class: 'sw' + (l.acc.toLowerCase() === c ? ' on' : ''), title: n, style: `--c:${c}`, onclick: () => { setLook({ ...getLook(), acc: c }); paint(); } })),
           h('label', { class: 'sw custom' + (custom ? ' on' : ''), title: 'Pick any color', style: custom ? `--c:${l.acc}` : '' }, picker)),
         h('div', { class: 'lk-h' }, 'Background'),
-        h('div', { class: 'sw-row' }, TINTS.map(([k, n, d, li]) => h('button', { class: 'sw bgsw' + (l.tint === k ? ' on' : ''), title: n, style: `--c:${dark ? d : li}`, onclick: () => { setLook({ ...getLook(), tint: k }); paint(); } }))),
-        h('button', { class: 'lk-reset', onclick: () => { setLook({ acc: '#ff5a3c', tint: 'plain' }); paint(); } }, 'Reset colors'));
+        h('div', { class: 'sw-row' }, TINTS.map(([k, n, d, li]) => h('button', { class: 'sw bgsw' + (l.tint === k ? ' on' : ''), title: n, style: `--c:${dark ? d : li}`, onclick: () => { setLook({ ...getLook(), tint: k, wall: 'none' }); paint(); } }))),
+        h('div', { class: 'lk-h' }, 'Wallpaper'),
+        h('div', { class: 'wl-row' },
+          h('button', { class: 'wl none' + (l.wall === 'none' ? ' on' : ''), title: 'None', onclick: () => { setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Off'),
+          WALLS.map(([k, n, d, li]) => h('button', { class: 'wl' + (l.wall === k ? ' on' : ''), title: n, style: `background:${dark ? d : li}`, onclick: () => { setLook({ ...getLook(), wall: k }); paint(); } })),
+          (() => {
+            const img = getWallImg();
+            const file = h('input', { type: 'file', accept: 'image/*' });
+            file.addEventListener('change', async () => {
+              const f = file.files && file.files[0]; if (!f) return;
+              tile.classList.add('busy');
+              try { setWallImg(await shrinkImage(f)); setLook({ ...getLook(), wall: 'photo' }); paint(); }
+              catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'That photo is too big to save. Try a smaller one.' : 'Couldn’t use that photo.'); }
+            });
+            const tile = h('label', { class: 'wl photo' + (l.wall === 'photo' && img ? ' on' : ''), title: img ? 'Change photo' : 'Your photo', style: img ? `background:center/cover url("${img}")` : '',
+              onclick: e => { if (img && l.wall !== 'photo') { e.preventDefault(); setLook({ ...getLook(), wall: 'photo' }); paint(); } } }, img ? null : icon('plus', 16), file);
+            return tile;
+          })()),
+        l.wall !== 'none' ? h('label', { class: 'lk-dim' }, h('span', null, 'Dim'), (() => {
+          const r = h('input', { type: 'range', min: 0, max: 90, value: l.dim });
+          r.addEventListener('input', () => setLook({ ...getLook(), dim: +r.value }));
+          return r;
+        })()) : null,
+        h('div', { class: 'lk-foot' },
+          h('button', { class: 'lk-reset', onclick: () => { setLook({ ...LOOK0 }); paint(); } }, 'Reset'),
+          l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: () => { setWallImg(null); setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Remove photo') : null,
+          h('span', { class: 'lk-acct' }, 'Saved to this account')));
     };
     paint();
     document.body.appendChild(pop);
@@ -1113,6 +1202,7 @@
   const main = h('main');
   const footEl = h('div', { class: 'foot wrap' });
   body.appendChild(h('div', { class: 'bgfx' }));
+  applyLook();
   body.appendChild(h('header', { class: 'top' }, h('div', { class: 'wrap' },
     h('a', { class: 'mark', href: '#/' }, h('i'), 'smes', h('span', { class: 'but' }, 'but better')), tabs, deskBtn, themeBtn, refreshBtn, portalBtn)));
   body.appendChild(main);
@@ -1909,6 +1999,7 @@
   }, 8 * 60 * 1000);
 
   function render() {
+    if (lookFor !== lookUid()) applyLook();
     iCounter = 0;
     moveInd();
     if (S.err) {
