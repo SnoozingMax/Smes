@@ -45,6 +45,7 @@
     grades: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     refresh: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 4v5h-5"/>',
     moon: '<path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16.6A4.4 4.4 0 0 0 21 10.8C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="14.5" cy="7" r="1.1"/><circle cx="17" cy="10.5" r="1.1"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
     out: '<path d="M7 17L17 7M9 7h8v8"/>',
     bolt: '<path d="M13 2.5L4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
@@ -93,7 +94,9 @@
     --glow1:rgba(124,92,255,.22);--glow2:rgba(255,90,60,.14);--glow3:rgba(40,170,255,.12);
     --shadow:0 10px 40px rgba(0,0,0,.35);--topbg:rgba(9,9,11,.72);
     --ease:cubic-bezier(.2,.8,.2,1);
+    --acc:#ff5a3c;--acc-glass:color-mix(in srgb,var(--acc) 15%,transparent);
   }
+  html[data-acc]{--glow2:color-mix(in srgb,var(--acc) 16%,transparent)}
   html[data-theme=light]{
     --bg:#f3f3f6;--ink:#111114;--mid:#5c5c66;--soft:#9a9aa3;--line:rgba(0,0,0,.06);
     --glass:rgba(255,255,255,.55);--glass-hi:rgba(255,255,255,.85);--glass-b:rgba(0,0,0,.07);
@@ -106,7 +109,7 @@
   body{font:15px/1.5 ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
   a{color:inherit;text-decoration:none}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
-  ::selection{background:var(--red);color:#fff}
+  ::selection{background:var(--acc);color:#fff}
   .bgfx{position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(40px);
     background:radial-gradient(38% 30% at 18% 12%,var(--glow1),transparent 70%),radial-gradient(32% 28% at 88% 8%,var(--glow2),transparent 70%),radial-gradient(40% 35% at 70% 90%,var(--glow3),transparent 70%);
     animation:drift 24s ease-in-out infinite alternate}
@@ -119,7 +122,7 @@
   .top .wrap{display:flex;align-items:center;gap:8px}
   .mark{font-weight:700;letter-spacing:-.03em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px;white-space:nowrap}
   .mark .but{color:var(--soft);font-weight:600;margin-left:-3px}
-  .mark i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px var(--red);display:block}
+  .mark i{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 16px var(--acc);display:block}
   .tabs{position:relative;display:flex;gap:2px;padding:4px;border-radius:999px;box-shadow:var(--shadow)}
   .ind{position:absolute;top:4px;left:0;height:calc(100% - 8px);border-radius:999px;background:var(--glass-hi);border:1px solid var(--glass-b);
     transition:transform .45s var(--ease),width .45s var(--ease);pointer-events:none}
@@ -133,6 +136,24 @@
   .ibtn.spinning svg{animation:spin .9s linear infinite}
   .ibtn.spinning{color:var(--ink)}
   @keyframes spin{to{transform:rotate(360deg)}}
+  .look{position:fixed;z-index:60;width:306px;padding:14px 16px 12px;border-radius:22px;box-shadow:var(--shadow);background:color-mix(in srgb,var(--bg) 82%,transparent)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);animation:lkin .22s var(--ease);transform-origin:top center}
+  .look.out{opacity:0;transform:scale(.96) translateY(-4px);transition:.18s var(--ease)}
+  @keyframes lkin{from{opacity:0;transform:scale(.94) translateY(-6px)}}
+  .lk-h{font-size:12px;color:var(--soft);margin:10px 0 8px}
+  .lk-h:first-child{margin-top:0}
+  .look .lk-seg{display:flex;width:100%;margin-top:0}
+  .look .lk-seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+  .sw-row{display:flex;flex-wrap:wrap;gap:8px}
+  .sw{position:relative;width:26px;height:26px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .2s var(--ease)}
+  .sw::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;transition:border-color .2s}
+  .sw.on::after{border-color:var(--ink)}
+  .sw:active{transform:scale(.9)}
+  .bgsw{box-shadow:inset 0 0 0 1px var(--glass-b)}
+  .sw.custom{background:var(--c,conic-gradient(#ff5a3c,#f5a524,#2fbf71,#22b8cf,#4c7dff,#a46bff,#ff3b7f,#ff5a3c));cursor:pointer;overflow:visible}
+  .sw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+  .lk-reset{margin-top:14px;font-size:12.5px;color:var(--soft)}
+  .ibtn.on{color:var(--ink);background:var(--glass-hi)}
+  @media(hover:hover){.sw:hover{transform:scale(1.1)}.lk-reset:hover{color:var(--ink)}}
   .ibtn.flip svg{animation:flip .5s var(--ease)}
   @keyframes flip{from{transform:rotate(-90deg) scale(.4);opacity:0}}
 
@@ -167,8 +188,8 @@
   .end{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
   .row.past{opacity:.38}
   .row.now{background:var(--glass-hi)}
-  .row.now .bub{background:var(--red);color:#fff;border-color:transparent;box-shadow:0 0 0 0 var(--red);animation:pulse 2s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,90,60,.55)}70%{box-shadow:0 0 0 12px rgba(255,90,60,0)}100%{box-shadow:0 0 0 0 rgba(255,90,60,0)}}
+  .row.now .bub{background:var(--acc);color:#fff;border-color:transparent;box-shadow:0 0 0 0 var(--acc);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 55%,transparent)}70%{box-shadow:0 0 0 12px transparent}100%{box-shadow:0 0 0 0 transparent}}
   .row.late .end{color:var(--red)}
   .row.late .bub{color:var(--red);background:var(--red-glass)}
   .quiet{color:var(--soft);padding:28px 14px;text-align:center}
@@ -284,8 +305,8 @@
   .comment{color:var(--mid);font-size:14px;margin-top:6px;white-space:pre-wrap}
   .sh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
   /* new grades + calc + bulk */
-  .newtag{display:inline-block;margin-left:8px;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--red);color:#fff;vertical-align:2px;animation:pop .5s var(--ease)}
-  .row.isnew .t::after{content:"NEW";display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--red);color:#fff;margin-left:8px;vertical-align:2px}
+  .newtag{display:inline-block;margin-left:8px;font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--acc);color:#fff;vertical-align:2px;animation:pop .5s var(--ease)}
+  .row.isnew .t::after{content:"NEW";display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--acc);color:#fff;margin-left:8px;vertical-align:2px}
   .bub.score{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
   .bub.score.hi{color:#3ddc97;border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.1)}
   .bub.score.mid{color:#f5b942;border-color:rgba(245,185,66,.3);background:rgba(245,185,66,.1)}
@@ -310,7 +331,7 @@
   .need{margin-top:14px;font-size:15px;color:var(--mid)}
   .need b{color:var(--ink)}
   .slide{margin-top:14px}
-  .slide input[type=range]{width:100%;accent-color:var(--red)}
+  .slide input[type=range]{width:100%;accent-color:var(--acc)}
   .res-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-variant-numeric:tabular-nums}
   .res{font-weight:600}
   .delta{font-size:13px;font-weight:600}
@@ -387,8 +408,8 @@
   .dh{display:flex;align-items:baseline;gap:8px;padding:2px 8px 10px}
   .dh .dn{font-size:26px;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
   .dh .dw{color:var(--soft);font-size:13px}
-  .dcol.today .dn{color:var(--red)}
-  .tag{display:block;font-size:12px;padding:6px 10px;border-radius:12px;margin:0 2px 6px;background:var(--red-glass);color:var(--red);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dcol.today .dn{color:var(--acc)}
+  .tag{display:block;font-size:12px;padding:6px 10px;border-radius:12px;margin:0 2px 6px;background:var(--acc-glass);color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tag.ev{background:rgba(124,92,255,.14);color:#a995ff}
   html[data-theme=light] .tag.ev{color:#6a4cff}
   .slot{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:12px;font-size:13px}
@@ -427,7 +448,26 @@
 
   // theme
   const getTheme = () => { try { return localStorage.getItem('smes:theme') || 'dark'; } catch { return 'dark'; } };
-  const setTheme = t => { root.setAttribute('data-theme', t); try { localStorage.setItem('smes:theme', t); } catch {} };
+  const setTheme = t => { root.setAttribute('data-theme', t); try { localStorage.setItem('smes:theme', t); } catch {} applyLook(); };
+  // colors: accent + background tint, saved per device
+  const ACCENTS = [['#ff5a3c', 'Ember'], ['#ff3b7f', 'Pink'], ['#a46bff', 'Violet'], ['#4c7dff', 'Blue'], ['#22b8cf', 'Teal'], ['#2fbf71', 'Green'], ['#f5a524', 'Gold']];
+  const TINTS = [
+    ['plain', 'Plain', '#09090b', '#f3f3f6'], ['night', 'Navy', '#070b16', '#edf2fb'], ['plum', 'Plum', '#0f0914', '#f4f0fa'],
+    ['forest', 'Forest', '#070e0b', '#eef6f1'], ['cocoa', 'Cocoa', '#110c09', '#f7f2ec'], ['black', 'Black', '#000000', '#ffffff']];
+  const getLook = () => { try { return { acc: '#ff5a3c', tint: 'plain', ...JSON.parse(localStorage.getItem('smes:look') || '{}') }; } catch { return { acc: '#ff5a3c', tint: 'plain' }; } };
+  const setLook = l => { try { localStorage.setItem('smes:look', JSON.stringify(l)); } catch {} applyLook(); };
+  const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  function applyLook() {
+    const l = getLook(), dark = (root.getAttribute('data-theme') || 'dark') === 'dark';
+    const t = TINTS.find(x => x[0] === l.tint) || TINTS[0], bg = dark ? t[2] : t[3];
+    const st = root.style;
+    st.setProperty('--acc', l.acc);
+    if (l.acc.toLowerCase() !== '#ff5a3c') root.setAttribute('data-acc', ''); else root.removeAttribute('data-acc');
+    if (t[0] === 'plain') { st.removeProperty('--bg'); st.removeProperty('--topbg'); }
+    else { st.setProperty('--bg', bg); st.setProperty('--topbg', hexA(bg, dark ? .72 : .75)); }
+    const fav = document.querySelector('link[rel=icon]');
+    if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${l.acc}"/></svg>`);
+  }
   setTheme(getTheme());
 
   // ---------- date helpers ----------
@@ -1020,13 +1060,41 @@
     tabEls[id] = h('a', { class: 'tab', href: '#/' + (id === 'today' ? '' : id) }, icon(id, 17), h('span', null, label));
     tabs.appendChild(tabEls[id]);
   }
-  const themeBtn = h('button', { class: 'ibtn glass', title: 'Theme' });
-  const paintTheme = () => mount(themeBtn, icon(getTheme() === 'dark' ? 'sun' : 'moon', 18));
-  paintTheme();
-  themeBtn.addEventListener('click', () => {
-    setTheme(getTheme() === 'dark' ? 'light' : 'dark'); paintTheme();
-    themeBtn.classList.remove('flip'); void themeBtn.offsetWidth; themeBtn.classList.add('flip');
-  });
+  const themeBtn = h('button', { class: 'ibtn glass', title: 'Colors' }, icon('palette', 18));
+  const paintTheme = () => {};
+  let lookPop = null;
+  const closeLook = () => { if (!lookPop) return; const p = lookPop; lookPop = null; p.classList.add('out'); setTimeout(() => p.remove(), 180); themeBtn.classList.remove('on'); };
+  const openLook = () => {
+    if (lookPop) return closeLook();
+    const pop = h('div', { class: 'look glass' });
+    const paint = () => {
+      const l = getLook(), dark = getTheme() === 'dark';
+      const custom = !ACCENTS.some(a => a[0] === l.acc.toLowerCase());
+      const picker = h('input', { type: 'color', value: l.acc, 'aria-label': 'Custom color' });
+      picker.addEventListener('input', () => { setLook({ ...getLook(), acc: picker.value }); });
+      picker.addEventListener('change', paint);
+      mount(pop,
+        h('div', { class: 'lk-h' }, 'Mode'),
+        h('div', { class: 'seg glass lk-seg' }, ['dark', 'light'].map(m => h('button', { class: getTheme() === m ? 'on' : '', onclick: () => { setTheme(m); paint(); } }, icon(m === 'dark' ? 'moon' : 'sun', 15), m === 'dark' ? 'Dark' : 'Light'))),
+        h('div', { class: 'lk-h' }, 'Accent'),
+        h('div', { class: 'sw-row' },
+          ACCENTS.map(([c, n]) => h('button', { class: 'sw' + (l.acc.toLowerCase() === c ? ' on' : ''), title: n, style: `--c:${c}`, onclick: () => { setLook({ ...getLook(), acc: c }); paint(); } })),
+          h('label', { class: 'sw custom' + (custom ? ' on' : ''), title: 'Pick any color', style: custom ? `--c:${l.acc}` : '' }, picker)),
+        h('div', { class: 'lk-h' }, 'Background'),
+        h('div', { class: 'sw-row' }, TINTS.map(([k, n, d, li]) => h('button', { class: 'sw bgsw' + (l.tint === k ? ' on' : ''), title: n, style: `--c:${dark ? d : li}`, onclick: () => { setLook({ ...getLook(), tint: k }); paint(); } }))),
+        h('button', { class: 'lk-reset', onclick: () => { setLook({ acc: '#ff5a3c', tint: 'plain' }); paint(); } }, 'Reset colors'));
+    };
+    paint();
+    document.body.appendChild(pop);
+    const r = themeBtn.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 10) + 'px';
+    pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px';
+    lookPop = pop; themeBtn.classList.add('on');
+  };
+  themeBtn.addEventListener('click', e => { e.stopPropagation(); openLook(); });
+  document.addEventListener('pointerdown', e => { if (lookPop && !lookPop.contains(e.target) && !themeBtn.contains(e.target)) closeLook(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLook(); });
+  addEventListener('resize', closeLook);
   const refreshBtn = h('button', { class: 'ibtn glass', title: 'Refresh (R)' }, icon('refresh', 18));
   const doRefresh = async () => {
     if (S.loading) return;
