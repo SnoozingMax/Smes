@@ -110,7 +110,14 @@
     --solid:#f4f4f6;--on-solid:#0b0b0d;--panel:#0b0b0e;--shadow:0 10px 40px rgba(0,0,0,.35);
     --tshadow:0 1px 14px rgba(0,0,0,.5);
   }
-  html[data-ink] .hero h1,html[data-ink] .hero h1 *,html[data-ink] .label,html[data-ink] .foot,html[data-ink] h1,html[data-ink] .mark{text-shadow:var(--tshadow)}
+  /* photo wallpapers: photos are busy, so everything gets a solid-enough surface and loose text gets a halo */
+  html[data-photo]{--glass:color-mix(in srgb,var(--panel) 66%,transparent);--glass-hi:color-mix(in srgb,var(--panel) 80%,transparent);--glass-b:color-mix(in srgb,var(--ink) 14%,transparent)}
+  html[data-photo=light]{--tshadow:0 1px 2px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.55)}
+  html[data-photo=dark]{--tshadow:0 1px 2px rgba(255,255,255,.6),0 0 22px rgba(255,255,255,.65)}
+  html[data-photo] .glass{-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%)}
+  html[data-photo] h1,html[data-photo] h1 *,html[data-photo] .hero p,html[data-photo] .label,html[data-photo] .label *,html[data-photo] .foot,html[data-photo] .foot *,html[data-photo] .mark,html[data-photo] .wkhead,html[data-photo] .quiet{text-shadow:var(--tshadow)}
+  html[data-photo] .top{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+  html[data-photo] .label,html[data-photo] .foot{color:var(--mid)}
   html[data-acc]{--glow2:color-mix(in srgb,var(--acc) 16%,transparent)}
   html[data-theme=light]{
     --bg:#f3f3f6;--ink:#111114;--mid:#5c5c66;--soft:#9a9aa3;--line:rgba(0,0,0,.06);
@@ -570,6 +577,8 @@
       }
     }
     if (ink) root.setAttribute('data-ink', ink); else root.removeAttribute('data-ink');
+    // which way the text goes on a photo (decides the halo color)
+    if (img) root.setAttribute('data-photo', ink ? ink : dark ? 'light' : 'dark'); else root.removeAttribute('data-photo');
     lookFor = lookUid();
     const fav = document.querySelector('link[rel=icon]');
     if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${l.acc}"/></svg>`);
