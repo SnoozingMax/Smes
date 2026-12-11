@@ -496,8 +496,35 @@
     catch { return { ...LOOK0 }; }
   };
   const setLook = l => { try { localStorage.setItem('smes:look:' + lookUid(), JSON.stringify(l)); } catch {} applyLook(); };
-  const getWallImg = () => { try { return localStorage.getItem('smes:wall:' + lookUid()); } catch { return null; } };
-  const setWallImg = d => { const k = 'smes:wall:' + lookUid(); if (d) localStorage.setItem(k, d); else try { localStorage.removeItem(k); } catch {} };
+  // photos live in IndexedDB (room for full 4K); older ones saved in localStorage still work
+  const IDB = (() => { let p; return () => p || (p = new Promise((ok, no) => {
+    const r = indexedDB.open('smes', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('walls');
+    r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; no(r.error); };
+  })); })();
+  const idb = async (mode, fn) => { const db = await IDB(); return new Promise((ok, no) => { const tx = db.transaction('walls', mode); const q = fn(tx.objectStore('walls')); tx.oncomplete = () => ok(q && q.result); tx.onerror = tx.onabort = () => no(tx.error); }); };
+  const legacyWall = uid => { try { return localStorage.getItem('smes:wall:' + uid); } catch { return null; } };
+  let wallCache = { uid: null, url: null, loading: false };
+  const dropUrl = u => { if (u && u.startsWith('blob:')) URL.revokeObjectURL(u); };
+  async function loadWall(uid) {
+    let blob = null; try { blob = await idb('readonly', st => st.get(uid)); } catch {}
+    dropUrl(wallCache.url);
+    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : legacyWall(uid), loading: false };
+    applyLook();
+  }
+  const getWallImg = () => {
+    const uid = String(lookUid());
+    if (wallCache.uid === uid) return wallCache.url;
+    if (!wallCache.loading) { wallCache.loading = true; loadWall(uid); }
+    return null;
+  };
+  async function saveWall(blob) {
+    const uid = String(lookUid());
+    await idb('readwrite', st => blob ? st.put(blob, uid) : st.delete(uid));
+    try { localStorage.removeItem('smes:wall:' + uid); } catch {}
+    dropUrl(wallCache.url);
+    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : null, loading: false };
+  }
   // built-in wallpapers: [id, name, dark, light]
   const WALLS = [
     ['aurora', 'Aurora',
@@ -525,19 +552,18 @@
   });
   const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   let lookFor = null;
-  // shrink a picked photo so it fits in storage (≈ ≤ 1600px, jpeg)
-  async function shrinkImage(f) {
+  // keep photos up to 4K as-is; only bigger ones get scaled down to 3840px
+  const WALL_MAX = 3840;
+  async function prepImage(f) {
     const url = URL.createObjectURL(f);
     try {
       const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-      for (const [max, q] of [[1800, .82], [1400, .75], [1000, .7]]) {
-        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
-        const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        const d = c.toDataURL('image/jpeg', q);
-        if (d.length < 1.2e6) return d;
-      }
-      throw new Error('too big');
+      const big = Math.max(im.naturalWidth, im.naturalHeight);
+      if (big <= WALL_MAX && /^image\/(jpeg|png|webp)$/.test(f.type) && f.size < 25e6) return f;
+      const k = Math.min(1, WALL_MAX / big);
+      const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+      return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('encode')), 'image/jpeg', .92));
     } finally { URL.revokeObjectURL(url); }
   }
   function applyLook() {
@@ -552,6 +578,7 @@
     if (!wallEl) wallEl = h('div', { class: 'wall' });
     if (document.body && wallEl.parentNode !== document.body) document.body.prepend(wallEl);
     const w = WALLS.find(x => x[0] === l.wall), img = l.wall === 'photo' ? getWallImg() : null;
+    if (l.wall === 'photo' && !img && wallCache.loading) return; // loadWall re-runs this when the photo is ready
     const on = !!(w || img);
     root.toggleAttribute('data-wall', on);
     if (wallEl) {
@@ -1199,8 +1226,8 @@
             file.addEventListener('change', async () => {
               const f = file.files && file.files[0]; if (!f) return;
               tile.classList.add('busy');
-              try { const d = await shrinkImage(f); setWallImg(d); setLook({ ...getLook(), wall: 'photo', lum: await imgLum(d) }); paint(); }
-              catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'That photo is too big to save. Try a smaller one.' : 'Couldn’t use that photo.'); }
+              try { const b = await prepImage(f); await saveWall(b); setLook({ ...getLook(), wall: 'photo', lum: await imgLum(wallCache.url) }); paint(); }
+              catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'Not enough space to save that photo.' : 'Couldn’t use that photo.'); }
             });
             const tile = h('label', { class: 'wl photo' + (l.wall === 'photo' && img ? ' on' : ''), title: img ? 'Change photo' : 'Your photo', style: img ? `background:center/cover url("${img}")` : '',
               onclick: e => { if (img && l.wall !== 'photo') { e.preventDefault(); setLook({ ...getLook(), wall: 'photo' }); paint(); } } }, img ? null : icon('plus', 16), file);
@@ -1214,7 +1241,7 @@
         })() : null,
         h('div', { class: 'lk-foot' },
           h('button', { class: 'lk-reset', onclick: () => { setLook({ ...LOOK0 }); paint(); } }, 'Reset'),
-          l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: () => { setWallImg(null); setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Remove photo') : null,
+          l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: async () => { try { await saveWall(null); } catch {} setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Remove photo') : null,
           h('span', { class: 'lk-acct' }, 'Saved to this account')));
     };
     paint();
