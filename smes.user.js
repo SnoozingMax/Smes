@@ -96,7 +96,21 @@
     --shadow:0 10px 40px rgba(0,0,0,.35);--topbg:rgba(9,9,11,.72);
     --ease:cubic-bezier(.2,.8,.2,1);
     --acc:#ff5a3c;--acc-glass:color-mix(in srgb,var(--acc) 15%,transparent);
+    --panel:var(--bg);--tshadow:none;
   }
+  html[data-ink=dark][data-ink]{
+    --ink:#111114;--mid:#3f3f48;--soft:#6a6a74;--line:rgba(0,0,0,.08);
+    --glass:rgba(255,255,255,.5);--glass-hi:rgba(255,255,255,.75);--glass-b:rgba(0,0,0,.08);
+    --solid:#111114;--on-solid:#fff;--panel:#f3f3f6;--shadow:0 10px 30px rgba(20,20,40,.12);
+    --tshadow:0 1px 14px rgba(255,255,255,.55);
+  }
+  html[data-ink=light][data-ink]{
+    --ink:#f6f6f8;--mid:#d2d2da;--soft:#a5a5b0;--line:rgba(255,255,255,.1);
+    --glass:rgba(10,10,14,.38);--glass-hi:rgba(10,10,14,.5);--glass-b:rgba(255,255,255,.12);
+    --solid:#f4f4f6;--on-solid:#0b0b0d;--panel:#0b0b0e;--shadow:0 10px 40px rgba(0,0,0,.35);
+    --tshadow:0 1px 14px rgba(0,0,0,.5);
+  }
+  html[data-ink] .hero h1,html[data-ink] .hero h1 *,html[data-ink] .label,html[data-ink] .foot,html[data-ink] h1,html[data-ink] .mark{text-shadow:var(--tshadow)}
   html[data-acc]{--glow2:color-mix(in srgb,var(--acc) 16%,transparent)}
   html[data-theme=light]{
     --bg:#f3f3f6;--ink:#111114;--mid:#5c5c66;--soft:#9a9aa3;--line:rgba(0,0,0,.06);
@@ -119,7 +133,7 @@
   html:not([data-wall]) .wall{display:none}
   html[data-wall] body{background:transparent}
   html[data-wall] .bgfx{display:none}
-  html[data-wall] .top{background:color-mix(in srgb,var(--bg) 55%,transparent)}
+  html[data-wall] .top{background:color-mix(in srgb,var(--panel) 55%,transparent)}
   @keyframes drift{to{transform:translate3d(-3%,4%,0) rotate(6deg) scale(1.06)}}
   .glass{background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
   .wrap{max-width:800px;margin:0 auto;padding:0 24px}
@@ -143,7 +157,7 @@
   .ibtn.spinning svg{animation:spin .9s linear infinite}
   .ibtn.spinning{color:var(--ink)}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .look{position:fixed;z-index:60;width:306px;padding:14px 16px 12px;border-radius:22px;box-shadow:var(--shadow);background:color-mix(in srgb,var(--bg) 82%,transparent)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);animation:lkin .22s var(--ease);transform-origin:top center}
+  .look{position:fixed;z-index:60;width:306px;padding:14px 16px 12px;border-radius:22px;box-shadow:var(--shadow);background:color-mix(in srgb,var(--panel) 82%,transparent)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);animation:lkin .22s var(--ease);transform-origin:top center}
   .look.out{opacity:0;transform:scale(.96) translateY(-4px);transition:.18s var(--ease)}
   @keyframes lkin{from{opacity:0;transform:scale(.94) translateY(-6px)}}
   .lk-h{font-size:12px;color:var(--soft);margin:10px 0 8px}
@@ -241,7 +255,7 @@
   .gtick{stroke:var(--line);stroke-width:1}
   .gdot{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--ink);opacity:.55;pointer-events:none}
   .gdot.hot{width:12px;height:12px;margin:-6px 0 0 -6px;opacity:0;background:var(--ink);box-shadow:0 0 0 4px var(--glass-hi);transition:opacity .15s}
-  .gtip{position:absolute;opacity:0;pointer-events:none;padding:9px 12px;background:color-mix(in srgb,var(--bg) 90%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;font-size:12px;color:var(--mid);max-width:min(260px,60%);transition:opacity .15s;z-index:2}
+  .gtip{position:absolute;opacity:0;pointer-events:none;padding:9px 12px;background:color-mix(in srgb,var(--panel) 90%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;font-size:12px;color:var(--mid);max-width:min(260px,60%);transition:opacity .15s;z-index:2}
   .gtip b{color:var(--ink);font-size:14px;margin-right:8px}
   .gw{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .gpicks{margin-top:14px}
@@ -494,6 +508,22 @@
     ['ocean', 'Ocean', 'linear-gradient(180deg,#030d18 0%,#0a2540 55%,#0d4a58 100%)', 'linear-gradient(180deg,#eef6fd 0%,#d6ebf7 55%,#c6e7ea 100%)'],
     ['dots', 'Dots', 'radial-gradient(circle,rgba(255,255,255,.13) 1px,transparent 1.6px) 0 0/22px 22px,#09090b', 'radial-gradient(circle,rgba(0,0,0,.13) 1px,transparent 1.6px) 0 0/22px 22px,#f3f3f6']];
   let wallEl = null;
+  const hexLum = hex => { const n = parseInt(hex.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+  // average brightness of an image, weighting the top of the screen (where most text sits) a bit more
+  const imgLum = src => new Promise(ok => {
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data; let sum = 0, wsum = 0;
+      for (let p = 0; p < d.length; p += 4) {
+        const y = Math.floor(p / 4 / 24), w = y < 14 ? 1.5 : 1;
+        sum += w * (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) / 255; wsum += w;
+      }
+      ok(sum / wsum);
+    };
+    i.onerror = () => ok(null); i.src = src;
+  });
   const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   let lookFor = null;
   // shrink a picked photo so it fits in storage (≈ ≤ 1600px, jpeg)
@@ -529,6 +559,17 @@
       wallEl.style.background = img ? `center/cover no-repeat url("${img}")` : w ? (dark ? w[2] : w[3]) : '';
       wallEl.style.setProperty('--dim', on ? 1 - l.op / 100 : 0);
     }
+    // text + panels follow how bright the photo actually looks (photo mixed with the background by opacity)
+    let ink = null;
+    if (img) {
+      if (typeof l.lum !== 'number') imgLum(img).then(v => { if (v != null) setLook({ ...getLook(), lum: v }); });
+      else {
+        const eff = (l.op / 100) * l.lum + (1 - l.op / 100) * hexLum(bg);
+        ink = eff > 0.52 ? 'dark' : 'light';
+        if ((ink === 'dark') === !dark) ink = null; // already matches the mode
+      }
+    }
+    if (ink) root.setAttribute('data-ink', ink); else root.removeAttribute('data-ink');
     lookFor = lookUid();
     const fav = document.querySelector('link[rel=icon]');
     if (fav) fav.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${l.acc}"/></svg>`);
@@ -1157,7 +1198,7 @@
             file.addEventListener('change', async () => {
               const f = file.files && file.files[0]; if (!f) return;
               tile.classList.add('busy');
-              try { setWallImg(await shrinkImage(f)); setLook({ ...getLook(), wall: 'photo' }); paint(); }
+              try { const d = await shrinkImage(f); setWallImg(d); setLook({ ...getLook(), wall: 'photo', lum: await imgLum(d) }); paint(); }
               catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'That photo is too big to save. Try a smaller one.' : 'Couldn’t use that photo.'); }
             });
             const tile = h('label', { class: 'wl photo' + (l.wall === 'photo' && img ? ' on' : ''), title: img ? 'Change photo' : 'Your photo', style: img ? `background:center/cover url("${img}")` : '',
