@@ -136,6 +136,8 @@
     background:radial-gradient(38% 30% at 18% 12%,var(--glow1),transparent 70%),radial-gradient(32% 28% at 88% 8%,var(--glow2),transparent 70%),radial-gradient(40% 35% at 70% 90%,var(--glow3),transparent 70%);
     animation:drift 24s ease-in-out infinite alternate}
   .wall{position:fixed;inset:0;z-index:-2;pointer-events:none;transition:opacity .4s}
+  .wall video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .wl.photo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;pointer-events:none}
   .wall::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--dim,0);transition:opacity .3s}
   html:not([data-wall]) .wall{display:none}
   html[data-wall] body{background:transparent}
@@ -517,7 +519,7 @@
   async function loadWall(uid) {
     let blob = null; try { blob = await idb('readonly', st => st.get(uid)); } catch {}
     dropUrl(wallCache.url);
-    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : legacyWall(uid), loading: false };
+    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : legacyWall(uid), video: !!(blob && /^video\//.test(blob.type)), loading: false };
     applyLook();
   }
   const getWallImg = () => {
@@ -531,7 +533,7 @@
     await idb('readwrite', st => blob ? st.put(blob, uid) : st.delete(uid));
     try { localStorage.removeItem('smes:wall:' + uid); } catch {}
     dropUrl(wallCache.url);
-    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : null, loading: false };
+    wallCache = { uid, url: blob ? URL.createObjectURL(blob) : null, video: !!(blob && /^video\//.test(blob.type)), loading: false };
   }
   // built-in wallpapers: [id, name, dark, light]
   const WALLS = [
@@ -544,11 +546,11 @@
   let wallEl = null;
   const hexLum = hex => { const n = parseInt(hex.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
   // average brightness of an image, weighting the top of the screen (where most text sits) a bit more
-  const imgLum = src => new Promise(ok => {
-    const i = new Image();
-    i.onload = () => {
+  const imgLum = (src, video) => new Promise(ok => {
+    const i = video ? document.createElement('video') : new Image();
+    const done = () => {
       const c = document.createElement('canvas'); c.width = 24; c.height = 24;
-      const g = c.getContext('2d'); g.drawImage(i, 0, 0, 24, 24);
+      const g = c.getContext('2d'); try { g.drawImage(i, 0, 0, 24, 24); } catch { return ok(null); }
       const d = g.getImageData(0, 0, 24, 24).data; let sum = 0, wsum = 0;
       for (let p = 0; p < d.length; p += 4) {
         const y = Math.floor(p / 4 / 24), w = y < 14 ? 1.5 : 1;
@@ -556,13 +558,33 @@
       }
       ok(sum / wsum);
     };
-    i.onerror = () => ok(null); i.src = src;
+    i.onerror = () => ok(null);
+    if (video) {
+      // average a few frames so one dark/bright moment doesn't decide it
+      i.muted = true; i.playsInline = true; i.preload = 'auto';
+      const vals = []; let k = 0;
+      i.onloadedmetadata = () => { i.currentTime = Math.min(0.3, i.duration / 2 || 0); };
+      i.onseeked = () => {
+        const c = document.createElement('canvas'); c.width = 24; c.height = 24; const g = c.getContext('2d');
+        try { g.drawImage(i, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let sum = 0, ws = 0;
+          for (let p = 0; p < d.length; p += 4) { const w = Math.floor(p / 96) < 14 ? 1.5 : 1; sum += w * (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) / 255; ws += w; }
+          vals.push(sum / ws); } catch {}
+        if (++k < 4 && i.duration > 1) i.currentTime = (i.duration * k) / 4;
+        else ok(vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null);
+      };
+      setTimeout(() => ok(null), 8000);
+    } else i.onload = done;
+    i.src = src;
   });
   const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   let lookFor = null;
   // keep photos up to 4K as-is; only bigger ones get scaled down to 3840px
   const WALL_MAX = 3840;
   async function prepImage(f) {
+    if (/^video\//.test(f.type)) {
+      if (f.size > 400e6) throw new Error('video too big');
+      return f;
+    }
     const url = URL.createObjectURL(f);
     try {
       const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
@@ -590,13 +612,24 @@
     const on = !!(w || img);
     root.toggleAttribute('data-wall', on);
     if (wallEl) {
-      wallEl.style.background = img ? `center/cover no-repeat url("${img}")` : w ? (dark ? w[2] : w[3]) : '';
+      const vid = img && wallCache.video;
+      wallEl.style.background = img && !vid ? `center/cover no-repeat url("${img}")` : w ? (dark ? w[2] : w[3]) : '';
+      let v = wallEl.querySelector('video');
+      if (vid) {
+        if (!v) {
+          v = h('video', { muted: '', loop: '', playsinline: '', autoplay: '', 'webkit-playsinline': '', 'aria-hidden': 'true' });
+          v.muted = true; v.defaultMuted = true;
+          wallEl.prepend(v);
+        }
+        if (v.getAttribute('src') !== img) { v.src = img; }
+        const p = v.play(); if (p && p.catch) p.catch(() => {});
+      } else if (v) { v.pause(); v.remove(); }
       wallEl.style.setProperty('--dim', on ? 1 - l.op / 100 : 0);
     }
     // text + panels follow how bright the photo actually looks (photo mixed with the background by opacity)
     let ink = null;
     if (img) {
-      if (typeof l.lum !== 'number') imgLum(img).then(v => { if (v != null) setLook({ ...getLook(), lum: v }); });
+      if (typeof l.lum !== 'number') imgLum(img, wallCache.video).then(v => { if (v != null) setLook({ ...getLook(), lum: v }); });
       else {
         const eff = (l.op / 100) * l.lum + (1 - l.op / 100) * hexLum(bg);
         ink = eff > 0.52 ? 'dark' : 'light';
@@ -1230,15 +1263,17 @@
           WALLS.map(([k, n, d, li]) => h('button', { class: 'wl' + (l.wall === k ? ' on' : ''), title: n, style: `background:${dark ? d : li}`, onclick: () => { setLook({ ...getLook(), wall: k }); paint(); } })),
           (() => {
             const img = getWallImg();
-            const file = h('input', { type: 'file', accept: 'image/*' });
+            const file = h('input', { type: 'file', accept: 'image/*,video/*' });
             file.addEventListener('change', async () => {
               const f = file.files && file.files[0]; if (!f) return;
               tile.classList.add('busy');
-              try { const b = await prepImage(f); await saveWall(b); setLook({ ...getLook(), wall: 'photo', lum: await imgLum(wallCache.url) }); paint(); }
-              catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'Not enough space to save that photo.' : 'Couldn’t use that photo.'); }
+              try { const b = await prepImage(f); await saveWall(b); setLook({ ...getLook(), wall: 'photo', lum: await imgLum(wallCache.url, wallCache.video) }); paint(); }
+              catch (e) { tile.classList.remove('busy'); alertBar(e && e.name === 'QuotaExceededError' ? 'Not enough space to save that.' : e && e.message === 'video too big' ? 'That video is over 400 MB. Try a shorter one.' : 'Couldn’t use that file.'); }
             });
-            const tile = h('label', { class: 'wl photo' + (l.wall === 'photo' && img ? ' on' : ''), title: img ? 'Change photo' : 'Your photo', style: img ? `background:center/cover url("${img}")` : '',
-              onclick: e => { if (img && l.wall !== 'photo') { e.preventDefault(); setLook({ ...getLook(), wall: 'photo' }); paint(); } } }, img ? null : icon('plus', 16), file);
+            const isVid = img && wallCache.video;
+            const prev = isVid ? (() => { const v = h('video', { muted: '', loop: '', playsinline: '', autoplay: '', src: img }); v.muted = true; return v; })() : null;
+            const tile = h('label', { class: 'wl photo' + (l.wall === 'photo' && img ? ' on' : ''), title: img ? 'Change photo or video' : 'Your photo or video', style: img && !isVid ? `background:center/cover url("${img}")` : '',
+              onclick: e => { if (img && l.wall !== 'photo') { e.preventDefault(); setLook({ ...getLook(), wall: 'photo' }); paint(); } } }, img ? prev : icon('plus', 16), file);
             return tile;
           })()),
         l.wall !== 'none' ? (() => {
@@ -1249,7 +1284,7 @@
         })() : null,
         h('div', { class: 'lk-foot' },
           h('button', { class: 'lk-reset', onclick: () => { setLook({ ...LOOK0 }); paint(); } }, 'Reset'),
-          l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: async () => { try { await saveWall(null); } catch {} setLook({ ...getLook(), wall: 'none' }); paint(); } }, 'Remove photo') : null,
+          l.wall === 'photo' && getWallImg() ? h('button', { class: 'lk-reset', onclick: async () => { try { await saveWall(null); } catch {} setLook({ ...getLook(), wall: 'none' }); paint(); } }, wallCache.video ? 'Remove video' : 'Remove photo') : null,
           h('span', { class: 'lk-acct' }, 'Saved to this account')));
     };
     paint();
@@ -1281,6 +1316,10 @@
   const main = h('main');
   const footEl = h('div', { class: 'foot wrap' });
   body.appendChild(h('div', { class: 'bgfx' }));
+  // video wallpaper: iPads in Low Power Mode block autoplay, so start it on the first tap; resume after switching back
+  const kickWall = () => { const v = wallEl && wallEl.querySelector('video'); if (v && v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } };
+  addEventListener('pointerdown', kickWall, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kickWall(); });
   // stop Safari's pull-to-refresh: block a downward drag only when the page (and whatever you're touching) is already at the top
   let tY = 0;
   addEventListener('touchstart', e => { tY = e.touches[0].clientY; }, { passive: true });
